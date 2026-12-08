@@ -491,6 +491,10 @@
       <button class="btn ghost sm roleBtn" data-role="clue" style="width:100%;text-align:left;padding:12px 14px;margin:6px 0"><b>🔮 秘闻探路人 · 线索起手更多</b><br><small>开局线索 +2，第一页秘闻立刻可解</small></button>
       <button class="btn ghost sm roleBtn" data-role="craft" style="width:100%;text-align:left;padding:12px 14px;margin:6px 0"><b>🔥 火候掌勺人 · 本钱更宽裕</b><br><small>启动金 +40，开局线索 +1</small></button>
     </div>
+    <div class="card" style="text-align:left;margin-top:14px;border-color:var(--gold);background:linear-gradient(135deg,#2b2340,#3b2a4a)">
+      <div style="font-size:12px;color:var(--gold);font-weight:700">🔮 今夜的老巷，传来三声轻响</div>
+      <div class="sub" style="margin-top:6px;font-size:11px;line-height:1.7">铁门后有旧报纸味，布帘后有人低声说「还是老味道」，木门缝里漏出一盏暖灯。<b style="color:var(--gold)">收摊后，你会先推开哪一扇？</b></div>
+    </div>
     <div class="sub" style="margin-top:16px;font-size:11px">进度自动保存在本机 · 无需登录 · 完全免费试玩</div>
   </div>
 
@@ -1212,7 +1216,7 @@
     var st=mysteryStageNow(),next=MYSTERY_STORY[Math.min(MYSTERY_STORY.length-1,st+1)];
     var shards="";for(var i=0;i<6;i++)shards+='<div class="shard'+((S.clues||0)>i?' on':'')+'">'+(i<6?'✦':'·')+'</div>';
     var pct=next&&next.need>0?Math.min(100,Math.round(S.clues/next.need*100)):100;
-    var hint=next&&next.need>(S.clues||0)?("再找到 <b style='color:var(--gold)'>"+(next.need-(S.clues||0))+"</b> 片线索，解锁「"+next.title+"」")
+    var hint=next&&next.need>(S.clues||0)?("匣底有什么在动……再凑 <b style='color:var(--gold)'>"+(next.need-(S.clues||0))+"</b> 片线索，下一段往事就会开口 ✦")
       :"匣子的故事已全部拼齐 ✦";
     box.innerHTML='<div class="mh">🔮 神秘匣子 · '+MYSTERY_STORY[st].title+'</div>'+
       '<div class="msub">'+MYSTERY_STORY[st].text+'</div>'+
@@ -1980,6 +1984,8 @@
     {id:"wood",em:"🪵",name:"半掩木门",hint:"门缝里漏出一盏暖灯，照着半张旧照片。",reward:"线索 +1 · 启动金 +10 · 永久客流 +2",clues:1,coin:10,rep:0,flow:2,story:"照片背面写着：把这行做下去，街会替你记得。你忽然懂了这只木匣的来历。"}
   ];
   function probeDone(){if(!Array.isArray(S.probeDoors))S.probeDoors=[];return S.probeDoors}
+  /* v10：一炮六红——一次探秘触发六连爆点反馈，制造即时火爆感 */
+  function burstReward(items){(items||[]).forEach(function(t,i){if(t)setTimeout(function(){toast(t)},i*300)})}
   function chooseIdentity(id){
     var d=OPENING_ROLES.filter(function(x){return x.id===id})[0]||OPENING_ROLES[0];
     PLAT.shared.identity=d.id;PLAT.shared.openingDone=1;
@@ -2016,6 +2022,14 @@
     if(d.rep)S.rep=Math.min(5,(S.rep||3)+d.rep);
     S.probeTraffic=(S.probeTraffic||0)+(d.flow||0);
     save();SFX.play("levelup");
+    burstReward([
+      "🚪 门开了 · "+d.name,
+      "🔮 线索 +"+(d.clues||1)+" · 秘闻匣 "+S.clues+"/6",
+      "💰 启动金 +"+(d.coin||0)+" 元",
+      d.flow?("👥 永久客流 +"+d.flow+" · 每晚多一拨人"):"📖 老巷往事 +1 段",
+      d.rep?("⭐ 口碑 +"+d.rep):"🔥 探路进度 +1",
+      "🎯 已探 "+done.length+"/3 扇 · "+(done.length<3?("还差 "+(3-done.length)+" 扇解锁老巷终章"):"三扇全开 · 老巷终章已解锁")
+    ]);
     choiceModal(d.em,"推开「"+d.name+"」",d.story+"<br><br><b style='color:var(--gold)'>"+d.reward+"</b>",
       [{label:"再探一扇",sub:"回到三扇门",run:openProbe},{label:"回到夜市",sub:"继续备货开门",run:function(){show("hub")}}],
       "永久客流加成已生效 · 已探 "+done.length+"/3 扇");
@@ -2024,8 +2038,9 @@
   function renderProbeCard(){
     var box=$("probeCard");if(!box)return;
     var done=probeDone();
-    box.innerHTML='<div class="mh">🔮 老巷三扇门 · 开局探秘</div>'+
-      '<div class="msub">收摊拾来的线索指向这条老巷。已探 '+done.length+'/3 扇，秘闻匣 '+(S.clues||0)+'/6。</div>'+
+    var nextStory=done.length<3?["铁门后那张1998年的排班表，还缺一个名字。","布帘后的老人说「你终于来了」——他等的是谁？","木门里的旧照片，背面写着一句话。"][done.length]:"三扇门都开了，老巷把最后一句话留给了你。";
+    box.innerHTML='<div class="mh">🔮 老巷三扇门 · 开局探秘 '+(done.length<3?'<span style="float:right;color:var(--gold)">还差 '+(3-done.length)+' 扇</span>':'<span style="float:right;color:var(--gold)">已全开 ✦</span>')+'</div>'+
+      '<div class="msub">收摊拾来的线索指向这条老巷。已探 '+done.length+'/3 扇，秘闻匣 '+(S.clues||0)+'/6。<br><b style="color:var(--gold)">'+nextStory+'</b></div>'+
       '<div class="hintline">每扇门永久增加客流 · 免费探秘 · 无付费无随机箱 → 点此进入</div>';
     box.onclick=function(){SFX.play("click");openProbe()};
   }
@@ -2806,7 +2821,7 @@
     $("resProfit").style.color=profit>=0?"var(--green)":"var(--red)";
     $("resStars").textContent=stars(S.rep)+"  "+S.rep.toFixed(1);
     var goal=60+Math.max(0,(PLAT.scenes.yeshi.day||1)-1)*15;
-    $("resNearMiss").textContent=profit<goal?("差一点：还差 "+(goal-profit)+" 元达成今夜目标 "+goal+" · 老巷三扇门已开启"):"🔥 连续盈利 "+(S.runStreak||0)+"/3 · 满 3 晚客流 +2";
+    $("resNearMiss").textContent=profit<goal?("差一点：只差 "+(goal-profit)+" 元就够今晚目标 "+goal+" · 老巷三扇门正等你推开，门后有永久客流"):("🔥 连续盈利 "+(S.runStreak||0)+"/3 · 再赚 "+(3-(S.runStreak||0))+" 晚解锁永久客流 +2");
     $("resSold").textContent=G.sold+" 份";
     $("resRevenue").textContent=G.revenue+" 元";
     $("resCost").textContent="-"+cost+" 元（租金"+G.stall.rent+"+食材"+ingredientCost+"）";
