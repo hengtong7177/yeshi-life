@@ -471,10 +471,10 @@
   <div id="intro" class="screen on">
     <div class="logo">🌃</div>
     <h1>城角夜市苑</h1>
-    <div class="tag">深 度 人 性 化 · 真 实 案 例 版</div>
-    <div class="sub">摆摊不是娱乐，是万千普通人真实的人生考场。<br>盈亏是生活，冷暖是人间，坚持是信仰。</div>
+    <div class="tag">开 局 必 得 秘 闻 · 老 巷 三 扇 门 同 时 打 开</div>
+    <div class="sub" style="font-size:13px;line-height:1.8">今夜老巷传来三声轻响：铁门后有旧报纸味，布帘后有人说「还是老味道」，木门缝里漏出一盏暖灯。<br><b style="color:var(--gold)">收摊后，你先推开哪一扇？</b></div>
     <div class="intro-feat">
-      <span>🌙 10个真实案例</span><span>🤝 善恶平衡</span><span>📈 隐性成长</span><span>📖 收摊复盘</span>
+      <span>🎭 选一种活法</span><span>🔮 秘闻线索</span><span>🚪 老巷探秘</span><span>📖 收摊复盘</span>
     </div>
     <button class="btn" id="startBtn" style="width:80%;font-size:17px;padding:16px">开始我在人间的一夜</button>
     <div class="sub" style="margin-top:16px;font-size:11px">进度自动保存在本机 · 无需登录 · 完全免费试玩</div>
@@ -2113,7 +2113,7 @@
     if(isNaN(da.getTime())||isNaN(db.getTime()))return 0;
     return Math.round((db-da)/86400000);
   }
-  function checkReturnGift(){
+  function checkReturnGift(deferModal){
     var last=PLAT.shared.lastVisit||"",t=today();
     if(!last){PLAT.shared.lastVisit=t;save();return}
     var d=dayDiff(last,t);
@@ -2122,7 +2122,9 @@
     PLAT.shared.coins+=gift;PLAT.shared.lastVisit=t;save();
     SFX.play('coin');
     var line=d===1?"昨晚没见你，摊子一直给你留着。":("你离开了 "+d+" 天，街坊都念叨你呢。");
-    modal("🎁","欢迎回来",line+"<br>这是一点心意，接着把日子过下去。","<b style='color:var(--gold);font-size:15px'>+"+gift+" 金币</b> 已到账 · 没有倒计时，慢慢玩就好");
+    var noteHtml="<b style='color:var(--gold);font-size:15px'>+"+gift+" 金币</b> 已到账 · 没有倒计时，慢慢玩就好";
+    if(deferModal)setTimeout(function(){modal("🎁","欢迎回来",line+"<br>这是一点心意，接着把日子过下去。",noteHtml)},450);
+    else modal("🎁","欢迎回来",line+"<br>这是一点心意，接着把日子过下去。",noteHtml);
   }
   function renderTeaser(){
     var box=$("hubTeaser");if(!box)return;
@@ -2221,8 +2223,9 @@
 
   $("startBtn").onclick=function(){
     PLAT.scenes.yeshi.firstPlay=today();save();
-    SFX.play('click');checkReturnGift();
-    if(!PLAT.shared.openingDone){show("opening");var q=$("cyQuick");if(q)q.style.display="none";return}
+    SFX.play('click');
+    if(!PLAT.shared.openingDone){checkReturnGift();show("opening");var q=$("cyQuick");if(q)q.style.display="none";return}
+    checkReturnGift(true);
     renderHub();renderModeUI();show("hub");
   };
 
