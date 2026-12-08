@@ -480,6 +480,20 @@
     <div class="sub" style="margin-top:16px;font-size:11px">进度自动保存在本机 · 无需登录 · 完全免费试玩</div>
   </div>
 
+  <!-- v9 开局身份选择：无注册、无授权，选完立刻开摊 -->
+  <div id="opening" class="screen">
+    <div class="logo">🎭</div>
+    <h1>今晚，你是哪一种人？</h1>
+    <div class="tag">开 局 身 份 · 秘 闻 同 步 开 启</div>
+    <div class="sub">不注册，不授权。选完立刻开摊，开局必得秘闻线索，老巷三扇门同时打开。</div>
+    <div class="card" style="text-align:left;margin-top:18px">
+      <button class="btn ghost sm roleBtn" data-role="smoke" style="width:100%;text-align:left;padding:12px 14px;margin:6px 0"><b>🍢 烟火守摊人 · 客流起手更旺</b><br><small>开局线索 +1，第一晚客流 +1</small></button>
+      <button class="btn ghost sm roleBtn" data-role="clue" style="width:100%;text-align:left;padding:12px 14px;margin:6px 0"><b>🔮 秘闻探路人 · 线索起手更多</b><br><small>开局线索 +2，第一页秘闻立刻可解</small></button>
+      <button class="btn ghost sm roleBtn" data-role="craft" style="width:100%;text-align:left;padding:12px 14px;margin:6px 0"><b>🔥 火候掌勺人 · 本钱更宽裕</b><br><small>启动金 +40，开局线索 +1</small></button>
+    </div>
+    <div class="sub" style="margin-top:16px;font-size:11px">进度自动保存在本机 · 无需登录 · 完全免费试玩</div>
+  </div>
+
   <!-- 平台 Hub 场景选择 -->
   <div id="hub" class="screen">
     <div class="scroll">
@@ -491,6 +505,8 @@
       <div class="hub-profile" id="hubProfile"></div>
 
       <div class="mystery-card" id="mysteryCard"></div>
+
+      <div class="mystery-card" id="probeCard" style="background:linear-gradient(135deg,#2b2340,#3b2a4a);border-color:var(--gold)"></div>
 
       <div class="mystery-card" id="hubLifeCard" style="background:linear-gradient(135deg,#1e3a34,#2b4a3a);border-color:var(--green)"></div>
 
@@ -702,6 +718,8 @@
         <h2 id="resTitle">今晚收摊！</h2>
         <div class="big" id="resProfit">+0 元</div>
         <div class="stars" id="resStars">⭐⭐⭐</div>
+        <div class="sub" id="resNearMiss" style="margin-top:8px;color:var(--gold)"></div>
+        <button class="btn ghost sm" id="resProbeBtn" style="margin-top:8px;width:100%">🔮 今夜线索到手，去老巷看看</button>
       </div>
       <div class="card">
         <div class="line"><span>🍜 卖出份数</span><b id="resSold">0 份</b></div>
@@ -1860,10 +1878,10 @@
   var CUSTOMERS=["🧑","👩","👨","👧","🧓","👦","👩‍🎓","🧑‍💼","👨‍👩‍👧","🕺","💃","👴"];
 
   /* ---------- 平台化存档：全局档案 + 场景独立进度 ---------- */
-  var SHARED_KEYS=["coins","rep","streak","lastDay","vip","skins","skin","achv","comboMax","totalRevenue","totalCustomers","perfect","bonds","rareMet","lastVisit","chapter","oddJobDay","reliefDay","loanDay","debt","depositDay","clues","mysteryStage","clueDay","errandClueDay","partners","junkDay","junkCnt","partnerDay","partnerVisitDay","friendReferral","partnerLog","listClaimed","cityOpenDay","emotion","growth","mode","fatigueDays","lossDays","reviewDays","buffs","dayEvents","lastReview","storyMet","fixedCostPaid","perspective","lifeView","kindBalance"];
+  var SHARED_KEYS=["coins","rep","streak","lastDay","vip","skins","skin","achv","comboMax","totalRevenue","totalCustomers","perfect","bonds","rareMet","lastVisit","chapter","oddJobDay","reliefDay","loanDay","debt","depositDay","clues","mysteryStage","clueDay","errandClueDay","partners","junkDay","junkCnt","partnerDay","partnerVisitDay","friendReferral","partnerLog","listClaimed","cityOpenDay","emotion","growth","mode","fatigueDays","lossDays","reviewDays","buffs","dayEvents","lastReview","storyMet","fixedCostPaid","perspective","lifeView","kindBalance","openingDone","identity","probeDoors","probeTraffic","runStreak"];
   var DEF_SHARED={coins:180,rep:3.0,streak:1,lastDay:"",vip:false,skins:["default"],skin:"default",achv:[],comboMax:0,totalRevenue:0,totalCustomers:0,perfect:0,
     bonds:{},rareMet:[],lastVisit:"",chapter:1,oddJobDay:"",reliefDay:"",loanDay:"",debt:0,depositDay:"",clues:0,mysteryStage:0,clueDay:"",errandClueDay:"",partners:[],junkDay:"",junkCnt:0,partnerDay:"",partnerVisitDay:"",friendReferral:false,partnerLog:[],listClaimed:[],cityOpenDay:"",
-    emotion:60,growth:{experience:0,craft:0,empathy:0,resilience:0,perspective:0},mode:"formal",fatigueDays:0,lossDays:0,reviewDays:0,buffs:[],dayEvents:[],lastReview:null,storyMet:[],fixedCostPaid:0,perspective:0,lifeView:{days:0,events:0,good:0,bad:0,gov:0,stories:0},kindBalance:{good:0,bad:0,gov:0}};
+    emotion:60,growth:{experience:0,craft:0,empathy:0,resilience:0,perspective:0},mode:"formal",fatigueDays:0,lossDays:0,reviewDays:0,buffs:[],dayEvents:[],lastReview:null,storyMet:[],fixedCostPaid:0,perspective:0,lifeView:{days:0,events:0,good:0,bad:0,gov:0,stories:0},kindBalance:{good:0,bad:0,gov:0},openingDone:0,identity:"",probeDoors:[],probeTraffic:0,runStreak:0};
   var DEF_YESHI={day:1,best:0,unlockedFoods:["jianbing","kaolengmian"],unlockedStalls:["corner"],viral:false,firstPlay:"",taskDay:"",taskProgress:{},taskClaimed:false,firstBiteDone:false,restDays:0,stockBatches:[]};
   var DEF_CITY={day:1,best:0,shopType:"",shopLevel:1,renqing:50,fame:50,unlockedBusiness:["snack"],firstPlay:"",taskDay:"",taskProgress:{},taskClaimed:false,stock:0,soldToday:0,stockBatches:[]};
   var PLAT=null,SCENE_KEYS=[];
@@ -1949,6 +1967,67 @@
     });
   }
   $("modalOk").onclick=function(){$("modal").classList.remove("on")};
+
+  /* ---------- v9 开局身份 + 老巷探秘（无注册、无授权） ---------- */
+  var OPENING_ROLES=[
+    {id:"smoke",em:"🍢",name:"烟火守摊人",sub:"客流起手更旺",coin:0,rep:0,clues:1,desc:"你把摊位擦得发亮。第一晚客流 +1，开局线索 +1。"},
+    {id:"clue",em:"🔮",name:"秘闻探路人",sub:"线索起手更多",coin:0,rep:0,clues:2,desc:"你把关着的旧木匣撬开了一条缝。开局线索 +2，第一页秘闻立刻可解。"},
+    {id:"craft",em:"🔥",name:"火候掌勺人",sub:"本钱更宽裕",coin:40,rep:0,clues:1,desc:"你带了自己攒下的本钱。启动金 +40，开局线索 +1。"}
+  ];
+  var PROBE_DOORS=[
+    {id:"iron",em:"🚪",name:"掉漆铁门",hint:"门后全是潮气和旧报纸味，像很多年没人来过。",reward:"线索 +2 · 启动金 +20 · 永久客流 +2",clues:2,coin:20,rep:0,flow:2,story:"门后是一间空铺子，墙上钉着一张1998年的夜市排班表。你把名字默默记在心里。"},
+    {id:"curtain",em:"🧵",name:"褪色布帘",hint:"帘后有人低声说：还是老味道，没变。",reward:"线索 +1 · 启动金 +15 · 口碑 +0.1",clues:1,coin:15,rep:0.1,flow:0,story:"帘后坐着一位老人，只说了一句“你终于来了”，转身把一盏小灯留给了你。"},
+    {id:"wood",em:"🪵",name:"半掩木门",hint:"门缝里漏出一盏暖灯，照着半张旧照片。",reward:"线索 +1 · 启动金 +10 · 永久客流 +2",clues:1,coin:10,rep:0,flow:2,story:"照片背面写着：把这行做下去，街会替你记得。你忽然懂了这只木匣的来历。"}
+  ];
+  function probeDone(){if(!Array.isArray(S.probeDoors))S.probeDoors=[];return S.probeDoors}
+  function chooseIdentity(id){
+    var d=OPENING_ROLES.filter(function(x){return x.id===id})[0]||OPENING_ROLES[0];
+    PLAT.shared.identity=d.id;PLAT.shared.openingDone=1;
+    if(d.coin)S.coins+=d.coin;
+    if(d.rep)S.rep=Math.min(5,(S.rep||3)+d.rep);
+    addClue("开局身份",d.clues||1);
+    save();renderHub();renderModeUI();show("hub");
+    if(pendingClueStage){var st=pendingClueStage;pendingClueStage=null;setTimeout(function(){showClueStage(st)},500)}
+    setTimeout(function(){toast("身份已定："+d.name+" · 开局线索 +"+(d.clues||1)+" · 老巷三扇门已开启")},220);
+  }
+  Array.prototype.forEach.call(document.querySelectorAll(".roleBtn"),function(b){
+    b.onclick=function(){SFX.play("click");chooseIdentity(b.getAttribute("data-role"))};
+  });
+  if($("resProbeBtn"))$("resProbeBtn").onclick=function(){SFX.play("click");openProbe()};
+  function openProbe(){
+    var done=probeDone();
+    var choices=PROBE_DOORS.map(function(d){
+      var opened=done.indexOf(d.id)>=0;
+      return {label:d.em+" "+d.name+(opened?" · 已探过":""),sub:d.hint+" ｜ "+d.reward,
+        can:function(){return !opened},cant:"这扇门你已经推开过了",run:function(){doProbe(d.id)}};
+    });
+    choices.push({label:"返回夜市",sub:"继续备货开门",run:function(){SFX.play("click");show("hub")}});
+    choiceModal("🔮","探秘 · 老巷三扇门","老巷尽头有三扇门。推开一扇，就多读懂城角夜市一点；每扇门的客流加成永久有效。",choices,
+      "已探 "+done.length+"/3 扇 · 秘闻匣 "+(S.clues||0)+"/6 · 免费探秘，无付费无随机箱");
+  }
+  function doProbe(id){
+    var d=PROBE_DOORS.filter(function(x){return x.id===id})[0],done=probeDone();
+    if(!d)return;
+    if(done.indexOf(id)>=0){toast("这扇门你已经推开过了");return}
+    done.push(id);
+    addClue("推开老巷的门",d.clues||1,true);
+    if(d.coin)S.coins+=d.coin;
+    if(d.rep)S.rep=Math.min(5,(S.rep||3)+d.rep);
+    S.probeTraffic=(S.probeTraffic||0)+(d.flow||0);
+    save();SFX.play("levelup");
+    choiceModal(d.em,"推开「"+d.name+"」",d.story+"<br><br><b style='color:var(--gold)'>"+d.reward+"</b>",
+      [{label:"再探一扇",sub:"回到三扇门",run:openProbe},{label:"回到夜市",sub:"继续备货开门",run:function(){show("hub")}}],
+      "永久客流加成已生效 · 已探 "+done.length+"/3 扇");
+    if(pendingClueStage){var st=pendingClueStage;pendingClueStage=null;setTimeout(function(){showClueStage(st)},700)}
+  }
+  function renderProbeCard(){
+    var box=$("probeCard");if(!box)return;
+    var done=probeDone();
+    box.innerHTML='<div class="mh">🔮 老巷三扇门 · 开局探秘</div>'+
+      '<div class="msub">收摊拾来的线索指向这条老巷。已探 '+done.length+'/3 扇，秘闻匣 '+(S.clues||0)+'/6。</div>'+
+      '<div class="hintline">每扇门永久增加客流 · 免费探秘 · 无付费无随机箱 → 点此进入</div>';
+    box.onclick=function(){SFX.play("click");openProbe()};
+  }
   function stars(n){var s="",full=Math.floor(n);for(var i=0;i<5;i++)s+=i<full?"⭐":"☆";return s}
 
   /* ---------- 每日任务 ---------- */
@@ -2059,6 +2138,7 @@
     var c=PLAT.scenes.city;
     $("progCity").textContent=c.shopType?("第 "+c.day+" 天 · "+c.shopType+" · 人缘"+c.renqing):("第 1 天 · 尚未开店");
     renderMystery();
+    renderProbeCard();
     // 人生清单进度卡：完成度 + 最接近的未完成项 + 合伙人概览
     var lc=$("hubLifeCard");
     if(lc){
@@ -2125,7 +2205,9 @@
 
   $("startBtn").onclick=function(){
     PLAT.scenes.yeshi.firstPlay=today();save();
-    SFX.play('click');checkReturnGift();renderHub();renderModeUI();show("hub");
+    SFX.play('click');checkReturnGift();
+    if(!PLAT.shared.openingDone){show("opening");return}
+    renderHub();renderModeUI();show("hub");
   };
 
   /* ---------- 主页渲染 ---------- */
@@ -2244,7 +2326,7 @@
     PLAT.shared.coins-=cost;save();
     var street=rollStreet("night");
     G={stall:st,food:fd,foodKey:selFood,duration:hMode().sec||60,start:Date.now(),revenue:0,sold:0,
-       good:0,perfect:0,bonusTraffic:street.bonus,street:street,bonusCoin:0,pauseUntil:0,viral:false,customers:[],nextCustomer:0,
+       good:0,perfect:0,bonusTraffic:street.bonus+(S.probeTraffic||0)+(S.identity==="smoke"?1:0)+(S.runStreak>=3?2:0),street:street,bonusCoin:0,pauseUntil:0,viral:false,customers:[],nextCustomer:0,
        served:0,eventFired:false,combo:0,lost:0,patienceMs:15000,cookOpen:false,
        pauseAccum:0,pauseStart:0,clockPaused:false,errandCoin:0,errands:[],errandFired:false,errand:null,
        ingredientCost:0,expired:exp.expired,salvage:exp.salvage};
@@ -2670,8 +2752,10 @@
     if((S.debt||0)>0){repaid=Math.min(S.debt,S.coins);S.coins-=repaid;S.debt=Math.max(0,S.debt-repaid)}
     // 合伙人利润分成（只对净利、有封顶，绝不伤本钱）
     var partSettle=settlePartners(profit);
-    // 盈利收摊留下线索（每天最多一次，避免刷取）
-    if(profit>0&&S.clueDay!==today()){S.clueDay=today();addClue("踏踏实实赚了一晚",1)}
+    // v9：连续盈利链，断一次清零；满 3 晚开局客流 +2
+    S.runStreak=profit>0?(S.runStreak||0)+1:0;
+    // v9：首夜无论盈亏必给线索，让探秘在第一晚就兑现（每天最多一次，避免刷取）
+    if((profit>0||PLAT.scenes.yeshi.day===1)&&S.clueDay!==today()){S.clueDay=today();addClue(profit>0?"踏踏实实赚了一晚":"第一晚的城角线索",1)}
     var lifeGot=claimLife(); // 结算自动结算人生清单奖励
     // 每日任务：单晚净赚进度 + 达标领奖
     updateTask("profit",Math.max(0,profit));
@@ -2720,6 +2804,8 @@
     $("resProfit").textContent=(profit>=0?"+":"")+profit+" 元";
     $("resProfit").style.color=profit>=0?"var(--green)":"var(--red)";
     $("resStars").textContent=stars(S.rep)+"  "+S.rep.toFixed(1);
+    var goal=60+Math.max(0,(PLAT.scenes.yeshi.day||1)-1)*15;
+    $("resNearMiss").textContent=profit<goal?("差一点：还差 "+(goal-profit)+" 元达成今夜目标 "+goal+" · 老巷三扇门已开启"):"🔥 连续盈利 "+(S.runStreak||0)+"/3 · 满 3 晚客流 +2";
     $("resSold").textContent=G.sold+" 份";
     $("resRevenue").textContent=G.revenue+" 元";
     $("resCost").textContent="-"+cost+" 元（租金"+G.stall.rent+"+食材"+ingredientCost+"）";
@@ -3450,6 +3536,7 @@
       cyGuideIndex++;cyRenderGuide();SFX.play("click");
     };
     function cyOpenGuideIfNeeded(){
+      if(!PLAT.shared.openingDone||$("opening").classList.contains("on"))return;
       if(PLAT.shared.guideDone)return;
       cyGuideIndex=0;cyRenderGuide();cyGuide.classList.add("on");
       cyGuideTimer=setTimeout(cyFinishGuide,60000);
