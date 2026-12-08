@@ -508,6 +508,8 @@
       </div>
       <div class="hub-profile" id="hubProfile"></div>
 
+      <div class="mystery-card" id="aiAdvisorCard" style="background:linear-gradient(135deg,#1a3340,#243b52);border-color:#5ec8e8"></div>
+
       <div class="mystery-card" id="mysteryCard"></div>
 
       <div class="mystery-card" id="probeCard" style="background:linear-gradient(135deg,#2b2340,#3b2a4a);border-color:var(--gold)"></div>
@@ -2144,6 +2146,36 @@
     }).join("");
   }
 
+  /* ---------- 夜市智囊·小满：本地规则驱动的个性化建议（零云端、零审核风险） ---------- */
+  function renderAiAdvisor(){
+    var box=$("aiAdvisorCard");if(!box)return;
+    box.style.display="";
+    var st=PLAT.shared.cy2||{},pf=st.profile||{};
+    var day=PLAT.scenes.yeshi.day||1;
+    var label=(day<3)?"观察中":(pf.label||"写实型");
+    var p=[["探索型",pf.explore||0],["解压型",pf.relax||0],["写实型",pf.realistic||0],["策略型",pf.strategy||0]];
+    p.sort(function(a,b){return b[1]-a[1]});
+    var real=p[0][1]>0?p[0][0]:label;
+    var tips={
+      "探索型":"先去老巷推一扇门——铁门后那张1998年的排班表还缺一个名字。",
+      "策略型":"今晚盯住成本：先看清天气再进货，连续盈利满 3 晚永久客流 +2。",
+      "解压型":"开「省流」慢慢摆，或点「自动经营」看摊子自己转，不用赶时间。",
+      "写实型":"收摊后先读复盘，老熟客的名字和口味都记在街坊簿里。",
+      "观察中":"第一晚别急着赚大钱——先熟悉摊位，收摊后老巷会给你第一次探秘。"
+    };
+    var tip=tips[real]||tips["观察中"];
+    // 动态难度提示：连续盈利 2 晚给"再赚一晚"钩子；断签给低门槛回归理由
+    var rs=PLAT.shared.runStreak||0;
+    if(rs===2)tip="🔥 连续盈利 2/3 晚——今晚再稳住，永久客流 +2 就到手了。";
+    else if((st.lossStreak||0)>=2)tip="🌧 连着两晚不顺？今晚先少囤货，街坊补贴已经在路上。";
+    var clues=S.clues||0,nextNeed=[6,15,30,50];
+    for(var i=0;i<nextNeed.length;i++){if(clues<nextNeed[i]){if(nextNeed[i]-clues<=3){tip="🔮 秘闻匣还差 "+(nextNeed[i]-clues)+" 片线索就能解锁下一段往事，今晚专门留意稀有客人。";}break}}
+    box.innerHTML='<div class="mh" style="color:#5ec8e8">🤖 夜市智囊 · 小满 <span style="float:right;font-size:11px;color:#a8b0d8">懂你的摆摊搭子</span></div>'+
+      '<div class="msub">'+tip+'</div>'+
+      '<div class="hintline">根据你的 '+real+' 风格与近期进度生成 · 只存在本机，不上传 · 点此收起</div>';
+    box.onclick=function(){SFX.play("click");box.style.display="none";toast("🤖 小满先退下，明晚再给新建议")};
+  }
+
   /* ---------- 平台 Hub ---------- */
   function renderHub(){
     var lv=levelOf();
@@ -2156,6 +2188,7 @@
     var c=PLAT.scenes.city;
     $("progCity").textContent=c.shopType?("第 "+c.day+" 天 · "+c.shopType+" · 人缘"+c.renqing):("第 1 天 · 尚未开店");
     renderMystery();
+    renderAiAdvisor();
     renderProbeCard();
     // 人生清单进度卡：完成度 + 最接近的未完成项 + 合伙人概览
     var lc=$("hubLifeCard");
@@ -4065,7 +4098,7 @@
         if(m==="novice")c2ProfileAdd("explore",1);
         if(m==="extreme")c2ProfileAdd("strategy",1);
         save();
-        if(navigator.vibrate)navigator.vibrate(12);
+        try{if(navigator.vibrate)navigator.vibrate(12)}catch(e){}
         if(old)old.call(this);
         c2RenderProfile();
       };
