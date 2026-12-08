@@ -434,6 +434,44 @@
   .btn,.nav,.scene-card,.food-row,.stall,.shop-item,.lifebtn,.back-hub,.sound-btn,.modal button{touch-action:manipulation}
   .scroll{-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
   .scroll .card{content-visibility:auto;contain-intrinsic-size:180px}
+  /* v10.4 熟客簿动漫立绘 */
+  .cy-regular-top .em .person-svg{width:34px;height:40px;vertical-align:middle;margin-right:4px}
+  /* v10.4 小满拟人头像 */
+  .xm-wrap{display:flex;align-items:center;gap:10px}
+  .xm-avatar{width:46px;height:46px;flex-shrink:0;border-radius:50%;background:linear-gradient(135deg,#2b4a5e,#3b2a4a);
+    border:2px solid #5ec8e8;box-shadow:0 0 12px rgba(94,200,232,.3)}
+  .xm-body{flex:1;min-width:0}
+  /* v10.4 动漫分镜条：像漫画分镜的台词框 */
+  .anime-panel{background:linear-gradient(135deg,rgba(94,200,232,.12),rgba(255,207,92,.08));border-left:3px solid #5ec8e8;
+    border-radius:8px;padding:9px 11px;margin:2px 0 8px;box-shadow:inset 0 1px 0 rgba(255,255,255,.06)}
+  .anime-tag{font-size:10px;color:#5ec8e8;font-weight:700;letter-spacing:1px;margin-bottom:4px}
+  .anime-line{font-size:13px;color:var(--text);line-height:1.6;font-style:italic}
+  /* v10.4 元宝符号：纯 CSS 绘制，零图片资源，只替换展示层，金额口径仍为「元」 */
+  .ingot{display:inline-block;width:15px;height:11px;position:relative;vertical-align:-1px;margin-right:2px;
+    background:linear-gradient(180deg,#ffe9a8,#f5b83d 55%,#d98b1f);border-radius:50% 50% 42% 42%;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.65),0 1px 3px rgba(0,0,0,.35)}
+  .ingot::before{content:'';position:absolute;left:50%;top:-4px;transform:translateX(-50%);width:9px;height:6px;
+    background:linear-gradient(180deg,#fff3c4,#e9a834);border-radius:50% 50% 30% 30%;border:1px solid #c9841a}
+  .ingot.sm{width:12px;height:9px}
+  .ingot.lg{width:22px;height:16px}
+  /* v10.3 视觉增益：内高光 + 外阴影做卡片立体层次，不改配色 */
+  .mystery-card,.hub-profile,.card{
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.09),0 8px 22px rgba(0,0,0,.28);
+  }
+  .mystery-card{transition:transform .18s ease,box-shadow .18s ease}
+  .mystery-card:active{transform:scale(.985)}
+  .hub-avatar{box-shadow:inset 0 2px 3px rgba(255,255,255,.35),0 6px 16px rgba(255,180,70,.25)}
+  /* 智囊卡：呼吸光晕，强化"活的搭子"感 */
+  #aiAdvisorCard{animation:advisorGlow 3.2s ease-in-out infinite}
+  @keyframes advisorGlow{
+    0%,100%{box-shadow:inset 0 1px 0 rgba(255,255,255,.1),0 6px 18px rgba(0,0,0,.3),0 0 0 rgba(94,200,232,0)}
+    50%{box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 8px 22px rgba(0,0,0,.34),0 0 18px rgba(94,200,232,.28)}
+  }
+  /* 身份卡：轻微抬升，点击时下沉反馈 */
+  .roleBtn{box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 4px 12px rgba(0,0,0,.22);transition:transform .15s ease,box-shadow .15s ease}
+  .roleBtn:active{transform:translateY(2px);box-shadow:inset 0 1px 0 rgba(255,255,255,.05),0 2px 6px rgba(0,0,0,.3)}
+  /* 海报图：加投影，像一张实体卡片 */
+  .cy-poster{box-shadow:0 12px 32px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.06)}
   #rotateTip{
     display:none;position:fixed;inset:0;z-index:99;background:#0f1220;color:var(--txt);
     align-items:center;justify-content:center;flex-direction:column;gap:10px;text-align:center;padding:28px;
@@ -471,7 +509,7 @@
   <div id="intro" class="screen on">
     <div class="logo">🌃</div>
     <h1>城角夜市苑</h1>
-    <div class="tag">开 局 必 得 秘 闻 · 老 巷 三 扇 门 同 时 打 开</div>
+    <div class="tag" style="font-size:12px;letter-spacing:0">开局必得秘闻 · 老巷三扇门同时打开</div>
     <div class="sub" style="font-size:13px;line-height:1.8">今夜老巷传来三声轻响：铁门后有旧报纸味，布帘后有人说「还是老味道」，木门缝里漏出一盏暖灯。<br><b style="color:var(--gold)">收摊后，你先推开哪一扇？</b></div>
     <div class="intro-feat">
       <span>🎭 选一种活法</span><span>🔮 秘闻线索</span><span>🚪 老巷探秘</span><span>📖 收摊复盘</span>
@@ -588,7 +626,7 @@
   <div id="home" class="screen">
     <div class="topbar">
       <div class="day-tag" id="dayTag">第 1 天</div>
-      <div class="stat">💰 <b class="g" id="coins">180</b> 元</div>
+      <div class="stat"><span class="ingot"></span> <b class="g" id="coins">180</b> 元</div>
       <div class="stat">⭐ <b id="rep">3.0</b></div>
       <div class="stat">🔥 <b id="streak">1</b> 天</div>
     </div>
@@ -829,7 +867,7 @@
 
   <!-- 商店 -->
   <div id="shop" class="screen">
-    <div class="topbar"><div class="day-tag">🛍️ 夜市小店</div><div class="stat">💰 <b class="g" id="shopCoins">180</b> 元</div></div>
+    <div class="topbar"><div class="day-tag">🛍️ 夜市小店</div><div class="stat"><span class="ingot"></span> <b class="g" id="shopCoins">180</b> 元</div></div>
     <div class="scroll">
       <div class="shop-tabs">
         <div class="shop-tab on" data-tab="skin">🎨 装扮</div>
@@ -854,7 +892,7 @@
     <button class="back-hub" data-hub>🏠</button>
     <div class="topbar">
       <div class="day-tag">🏙️ 第 <span id="cDay">1</span> 天</div>
-      <div class="stat">💰 <b class="g" id="cCoins">180</b> 元</div>
+      <div class="stat"><span class="ingot"></span> <b class="g" id="cCoins">180</b> 元</div>
       <div class="stat">⭐ <b id="cRep">3.0</b></div>
     </div>
     <div class="scroll">
@@ -1146,10 +1184,10 @@
 
   /* ---------- 钩子系统：常客羁绊 / 章节 / 稀有客人 ---------- */
   var REGULARS=[
-    {id:"laozhang",em:"👴",name:"老张头",lines:["还是老样子，来份家常的。","我孙女说你这儿的最好吃。","今天多给你带了个自己种的瓜。"],reward:"老张头成了你的忠实顾客，每晚必来，客流+1"},
-    {id:"xiaomei",em:"👩‍🎓",name:"小美",lines:["加班到现在，饿死了～","今天发了工资，要好好犒劳自己！","下周我可能就调走了，会想你的。"],reward:"小美把你推荐给了同事，人缘小涨"},
-    {id:"xiaoming",em:"🧑‍🏫",name:"明哥",lines:["辅导班下课，顺路过来。","给我留一份，老规矩。","你家东西实在，我信得过。"],reward:"明哥介绍了学生家长来，回头客增多"},
-    {id:"ayi",em:"👵",name:"李阿姨",lines:["小伙子，今天生意咋样？","我家那口子就爱吃你这口。","天冷了，你也早点收摊。"],reward:"李阿姨天天来唠嗑，把你的摊子当成了第二个家"}
+    {id:"laozhang",em:"👴",name:"老张头",lines:["还是老样子，来份家常的。","我孙女说你这儿的最好吃。","今天多给你带了个自己种的瓜。"],reward:"老张头成了你的忠实顾客，每晚必来，客流+1",style:{skin:"#e6b98c",hair:"#d8d2c8",hairStyle:"short",shirt:"#4a7a6a",pants:"#3a3a3a",acc:""}},
+    {id:"xiaomei",em:"👩‍🎓",name:"小美",lines:["加班到现在，饿死了～","今天发了工资，要好好犒劳自己！","下周我可能就调走了，会想你的。"],reward:"小美把你推荐给了同事，人缘小涨",style:{skin:"#f7d2ab",hair:"#241a12",hairStyle:"long",shirt:"#ef6f9c",pants:"#3b3b52",acc:"bag"}},
+    {id:"xiaoming",em:"🧑‍🏫",name:"明哥",lines:["辅导班下课，顺路过来。","给我留一份，老规矩。","你家东西实在，我信得过。"],reward:"明哥介绍了学生家长来，回头客增多",style:{skin:"#f2c39a",hair:"#241a12",hairStyle:"short",shirt:"#5a7ec2",pants:"#2c4a3a",acc:"cap"}},
+    {id:"ayi",em:"👵",name:"李阿姨",lines:["小伙子，今天生意咋样？","我家那口子就爱吃你这口。","天冷了，你也早点收摊。"],reward:"李阿姨天天来唠嗑，把你的摊子当成了第二个家",style:{skin:"#eab38a",hair:"#c9c3b8",hairStyle:"bun",shirt:"#c861a6",pants:"#4a3a5e",acc:"skirt"}}
   ];
   var RARE=[
     {id:"foodcritic",em:"🌟",name:"神秘美食达人",bonus:88,text:"一位美食达人悄悄来尝了一口，当场加了你的微信，说要帮你宣传！"},
@@ -1869,11 +1907,21 @@
     if(st.acc==="cap")acc='<path d="M13 12 Q24 4 35 12 L35 13 L13 13 Z" fill="'+st.shirt+'"/><rect x="13" y="12" width="9" height="3" rx="1.5" fill="'+st.shirt+'"/>';
     if(st.acc==="bag")acc='<rect x="6" y="30" width="7" height="9" rx="2" fill="#6b4a2a"/><path d="M7 30 Q9 24 12 30" stroke="#6b4a2a" stroke-width="1.4" fill="none"/>';
     var sway=st.acc==="skirt"?'':'<rect x="12" y="28" width="4" height="11" rx="2" fill="'+st.skin+'"/><rect x="32" y="28" width="4" height="11" rx="2" fill="'+st.skin+'"/>';
+    // v10.4 动漫表情：默认笑眼 + 腮红 + 高光，零图片资源
+    var eyes,blush='';
+    if(st.mood==="flat"){
+      eyes='<circle cx="20" cy="18" r="1.3" fill="#2a2018"/><circle cx="28" cy="18" r="1.3" fill="#2a2018"/>';
+    }else{
+      eyes='<path d="M18 18 Q20 16 22 18" stroke="#2a2018" stroke-width="1.5" fill="none" stroke-linecap="round"/>'+
+           '<path d="M26 18 Q28 16 30 18" stroke="#2a2018" stroke-width="1.5" fill="none" stroke-linecap="round"/>';
+      blush='<ellipse cx="17" cy="21" rx="2.4" ry="1.3" fill="#ef8a8a" opacity=".38"/><ellipse cx="31" cy="21" rx="2.4" ry="1.3" fill="#ef8a8a" opacity=".38"/>';
+    }
     return '<svg class="person-svg" viewBox="0 0 48 56" xmlns="http://www.w3.org/2000/svg">'+
       legs+body+sway+acc+
       '<circle cx="24" cy="18" r="10" fill="'+st.skin+'"/>'+
-      '<circle cx="20" cy="18" r="1.3" fill="#2a2018"/><circle cx="28" cy="18" r="1.3" fill="#2a2018"/>'+
-      '<path d="M21 23 Q24 25 27 23" stroke="#a9524a" stroke-width="1.2" fill="none" stroke-linecap="round"/>'+
+      '<ellipse cx="20" cy="14" rx="3" ry="1.6" fill="#fff" opacity=".18"/>'+
+      eyes+blush+
+      '<path d="M21 23 Q24 25.5 27 23" stroke="#a9524a" stroke-width="1.3" fill="none" stroke-linecap="round"/>'+
       hair+'</svg>';
   }
   function personFor(emoji){
@@ -1981,9 +2029,9 @@
     {id:"craft",em:"🔥",name:"火候掌勺人",sub:"本钱更宽裕",coin:40,rep:0,clues:1,desc:"你带了自己攒下的本钱。启动金 +40，开局线索 +1。"}
   ];
   var PROBE_DOORS=[
-    {id:"iron",em:"🚪",name:"掉漆铁门",hint:"门后全是潮气和旧报纸味，像很多年没人来过。",reward:"线索 +2 · 启动金 +20 · 永久客流 +2",clues:2,coin:20,rep:0,flow:2,story:"门后是一间空铺子，墙上钉着一张1998年的夜市排班表。你把名字默默记在心里。"},
-    {id:"curtain",em:"🧵",name:"褪色布帘",hint:"帘后有人低声说：还是老味道，没变。",reward:"线索 +1 · 启动金 +15 · 口碑 +0.1",clues:1,coin:15,rep:0.1,flow:0,story:"帘后坐着一位老人，只说了一句“你终于来了”，转身把一盏小灯留给了你。"},
-    {id:"wood",em:"🪵",name:"半掩木门",hint:"门缝里漏出一盏暖灯，照着半张旧照片。",reward:"线索 +1 · 启动金 +10 · 永久客流 +2",clues:1,coin:10,rep:0,flow:2,story:"照片背面写着：把这行做下去，街会替你记得。你忽然懂了这只木匣的来历。"}
+    {id:"iron",em:"🚪",name:"掉漆铁门",hint:"门后全是潮气和旧报纸味，像很多年没人来过。",reward:"线索 +2 · 启动金 +20 · 永久客流 +2",clues:2,coin:20,rep:0,flow:2,story:"门后是一间空铺子，墙上钉着一张1998年的夜市排班表。你把名字默默记在心里。",anime:"【分镜·特写】锈蚀的门轴吱呀转动，光线切进积灰的铺子——排班表最下面一行，留着半个人名。"},
+    {id:"curtain",em:"🧵",name:"褪色布帘",hint:"帘后有人低声说：还是老味道，没变。",reward:"线索 +1 · 启动金 +15 · 口碑 +0.1",clues:1,coin:15,rep:0.1,flow:0,story:"帘后坐着一位老人，只说了一句“你终于来了”，转身把一盏小灯留给了你。",anime:"【分镜·近景】布帘被风掀起一角，老人抬眼笑了一下：『你终于来了。』灯芯啪地亮了。"},
+    {id:"wood",em:"🪵",name:"半掩木门",hint:"门缝里漏出一盏暖灯，照着半张旧照片。",reward:"线索 +1 · 启动金 +10 · 永久客流 +2",clues:1,coin:10,rep:0,flow:2,story:"照片背面写着：把这行做下去，街会替你记得。你忽然懂了这只木匣的来历。",anime:"【分镜·定格】暖灯照着照片背面那行字，你的手指停住——原来这只木匣，一直在等你。"}
   ];
   function probeDone(){if(!Array.isArray(S.probeDoors))S.probeDoors=[];return S.probeDoors}
   /* v10：一炮六红——一次探秘触发六连爆点反馈，制造即时火爆感 */
@@ -2027,12 +2075,13 @@
     burstReward([
       "🚪 门开了 · "+d.name,
       "🔮 线索 +"+(d.clues||1)+" · 秘闻匣 "+S.clues+"/6",
-      "💰 启动金 +"+(d.coin||0)+" 元",
+      "🪙 启动金 +"+(d.coin||0)+" 元",
       d.flow?("👥 永久客流 +"+d.flow+" · 每晚多一拨人"):"📖 老巷往事 +1 段",
       d.rep?("⭐ 口碑 +"+d.rep):"🔥 探路进度 +1",
       "🎯 已探 "+done.length+"/3 扇 · "+(done.length<3?("还差 "+(3-done.length)+" 扇解锁老巷终章"):"三扇全开 · 老巷终章已解锁")
     ]);
-    choiceModal(d.em,"推开「"+d.name+"」",d.story+"<br><br><b style='color:var(--gold)'>"+d.reward+"</b>",
+    var animePanel='<div class="anime-panel"><div class="anime-tag">🎬 动漫分镜</div><div class="anime-line">'+(d.anime||"")+'</div></div>';
+    choiceModal(d.em,"推开「"+d.name+"」",animePanel+"<br>"+d.story+"<br><br><b style='color:var(--gold)'>"+d.reward+"</b>",
       [{label:"再探一扇",sub:"回到三扇门",run:openProbe},{label:"回到夜市",sub:"继续备货开门",run:function(){show("hub")}}],
       "永久客流加成已生效 · 已探 "+done.length+"/3 扇");
     if(pendingClueStage){var st=pendingClueStage;pendingClueStage=null;setTimeout(function(){showClueStage(st)},700)}
@@ -2090,7 +2139,7 @@
   function coinBurst(){
     var stage=$("stage");if(!stage)return;
     for(var i=0;i<7;i++){
-      var p=document.createElement("div");p.className="coin-particle";p.textContent=i%2?"💰":"✨";
+      var p=document.createElement("div");p.className="coin-particle";if(i%2){p.textContent="✨"}else{p.className="coin-particle ingot-particle";p.innerHTML='<span class="ingot sm"></span>'}
       p.style.left=(35+Math.random()*30)+"%";p.style.top=(40+Math.random()*15)+"%";
       p.style.setProperty('--dx',(Math.random()*120-60)+'px');
       p.style.animationDelay=(i*0.04)+'s';
@@ -2147,6 +2196,19 @@
   }
 
   /* ---------- 夜市智囊·小满：本地规则驱动的个性化建议（零云端、零审核风险） ---------- */
+  // v10.4 小满拟人头像：程序化 SVG，动漫风大眼睛 + 腮红 + 厨师帽
+  function xiaomanAvatar(){
+    return '<svg class="xm-avatar" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">'+
+      '<ellipse cx="24" cy="30" rx="15" ry="13" fill="#f6c9a0"/>'+
+      '<path d="M12 14 Q12 8 24 8 Q36 8 36 14 L36 17 L12 17 Z" fill="#fff8e8"/>'+
+      '<ellipse cx="24" cy="9" rx="11" ry="6" fill="#fffdf5"/>'+
+      '<circle cx="19" cy="27" r="2.1" fill="#26364a"/><circle cx="29" cy="27" r="2.1" fill="#26364a"/>'+
+      '<circle cx="19.7" cy="26.3" r=".7" fill="#fff"/><circle cx="29.7" cy="26.3" r=".7" fill="#fff"/>'+
+      '<ellipse cx="16" cy="31" rx="2.6" ry="1.5" fill="#ef8a8a" opacity=".45"/>'+
+      '<ellipse cx="32" cy="31" rx="2.6" ry="1.5" fill="#ef8a8a" opacity=".45"/>'+
+      '<path d="M21 34 Q24 36.5 27 34" stroke="#b35552" stroke-width="1.3" fill="none" stroke-linecap="round"/>'+
+      '</svg>';
+  }
   function renderAiAdvisor(){
     var box=$("aiAdvisorCard");if(!box)return;
     box.style.display="";
@@ -2170,9 +2232,10 @@
     else if((st.lossStreak||0)>=2)tip="🌧 连着两晚不顺？今晚先少囤货，街坊补贴已经在路上。";
     var clues=S.clues||0,nextNeed=[6,15,30,50];
     for(var i=0;i<nextNeed.length;i++){if(clues<nextNeed[i]){if(nextNeed[i]-clues<=3){tip="🔮 秘闻匣还差 "+(nextNeed[i]-clues)+" 片线索就能解锁下一段往事，今晚专门留意稀有客人。";}break}}
-    box.innerHTML='<div class="mh" style="color:#5ec8e8">🤖 夜市智囊 · 小满 <span style="float:right;font-size:11px;color:#a8b0d8">懂你的摆摊搭子</span></div>'+
+    box.innerHTML='<div class="xm-wrap">'+xiaomanAvatar()+'<div class="xm-body">'+
+      '<div class="mh" style="color:#5ec8e8">夜市智囊 · 小满 <span style="float:right;font-size:11px;color:#a8b0d8">懂你的摆摊搭子</span></div>'+
       '<div class="msub">'+tip+'</div>'+
-      '<div class="hintline">根据你的 '+real+' 风格与近期进度生成 · 只存在本机，不上传 · 点此收起</div>';
+      '<div class="hintline">根据你的 '+real+' 风格与近期进度生成 · 只存在本机，不上传 · 点此收起</div></div></div>';
     box.onclick=function(){SFX.play("click");box.style.display="none";toast("🤖 小满先退下，明晚再给新建议")};
   }
 
@@ -2182,7 +2245,7 @@
     $("hubProfile").innerHTML=
       '<div class="hub-avatar">😎</div><div class="hub-pinfo">'+
       '<div class="pname">夜市小老板</div><div class="plv">Lv.'+lv+' · '+stars(Math.min(5,PLAT.shared.rep))+'</div>'+
-      '<div class="hub-pstats"><span>💰 <b>'+PLAT.shared.coins+'</b></span><span>🔥 <b>'+PLAT.shared.streak+'</b>天</span>'+
+      '<div class="hub-pstats"><span><span class="ingot sm"></span> <b>'+PLAT.shared.coins+'</b></span><span>🔥 <b>'+PLAT.shared.streak+'</b>天</span>'+
       '<span>🏆 <b>'+PLAT.shared.achv.length+'/8</b></span></div></div>';
     $("progYeshi").textContent="第 "+PLAT.scenes.yeshi.day+" 天 · 小吃 "+PLAT.scenes.yeshi.unlockedFoods.length+"/12";
     var c=PLAT.scenes.city;
@@ -3466,7 +3529,11 @@
     var cyCss=document.createElement("style");
     cyCss.textContent=[
       ".btn,.nav{min-height:42px}",
-      ".cy-quick{position:absolute;top:72px;right:8px;z-index:31;display:none;gap:5px;flex-wrap:wrap;justify-content:flex-end;max-width:190px}",
+      ".cy-quick{position:absolute;top:64px;right:8px;z-index:31;display:none;gap:5px;flex-wrap:wrap;justify-content:flex-end;max-width:190px;background:rgba(12,15,30,.9);border:1px solid var(--line);border-radius:12px;padding:8px;backdrop-filter:blur(8px);box-shadow:0 8px 24px rgba(0,0,0,.45)}",
+      ".cy-quick .cy-chip{display:none}",
+      ".cy-quick .cy-quick-toggle{display:inline-block;width:100%;color:var(--gold);font-weight:700}",
+      ".cy-quick.open .cy-chip{display:inline-block}",
+      ".cy-quick.open .cy-quick-toggle{width:100%}",
       ".cy-chip{border:1px solid var(--line);background:rgba(32,38,67,.94);color:var(--txt);border-radius:11px;padding:7px 9px;font-size:11px;font-weight:700;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.25)}",
       ".cy-chip:active{transform:scale(.94)}",
       ".cy-chip.on{background:linear-gradient(135deg,var(--gold),#ff9d4d);color:#12152a;border-color:transparent}",
@@ -3597,12 +3664,15 @@
     $("startBtn").onclick=function(){if(cyOldStart)cyOldStart.call(this);setTimeout(cyOpenGuideIfNeeded,180)};
 
     var cyQuick=cyEl("div","cyQuick","cy-quick",
+      "<button class='cy-chip cy-quick-toggle' id='cyQuickToggle'>⚙️ 工具</button>"+
       "<button class='cy-chip' id='cyBookBtn'>🤝 熟客簿</button>"+
       "<button class='cy-chip' id='cySaveBtn'>💾 存档码</button>"+
       "<button class='cy-chip' id='cyShareBtn'>📤 成绩单</button>"+
       "<button class='cy-chip' id='cyAdBtn'>🎬 广告位</button>"+
       "<button class='cy-chip' id='cyChallengeBtn'>⚡ 挑战</button>"+
       "<button class='cy-chip' id='cyAutoHome'>🤖 自动：关</button>");
+    // v10.3：点「⚙️ 工具」真实按钮切换展开，点其它功能按钮不拦截
+    $("cyQuickToggle").onclick=function(e){e.stopPropagation();cyQuick.classList.toggle('open');SFX.play('click')};
     var cyOverlay=cyEl("div","cyOverlay","cy-overlay","<div class='cy-sheet'><div class='cy-head'><span class='em' id='cyOvEm'>🌃</span><h3 id='cyOvTitle'>提示</h3><button class='cy-close' id='cyOvClose'>×</button></div><div id='cyOvBody'></div></div>");
     function cyOpenOverlay(em,title,html){$("cyOvEm").textContent=em;$("cyOvTitle").textContent=title;$("cyOvBody").innerHTML=html;cyOverlay.classList.add("on")}
     $("cyOvClose").onclick=function(){cyOverlay.classList.remove("on")};
@@ -3634,7 +3704,7 @@
       var book=cyEnsureRegularBook(),html="<div class='sub' style='margin-bottom:10px'>熟客不是数据表，是你每晚认真对待的人。好感会改变他们下次说的话、带来的朋友和给你的收入。</div><div class='cy-list'>";
       REGULARS.forEach(function(r){
         var b=book[r.id];
-        html+="<div class='cy-regular'><div class='cy-regular-top'><span class='em'>"+r.em+"</span><b>"+r.name+"</b><span class='cy-badge'>好感 "+(b.trust||0)+" · "+b.mood+"</span></div>"+
+        html+="<div class='cy-regular'><div class='cy-regular-top'><span class='em'>"+(r.style?personSVG(r.style):r.em)+"</span><b>"+r.name+"</b><span class='cy-badge'>好感 "+(b.trust||0)+" · "+b.mood+"</span></div>"+
           "<div class='cy-log'>口味："+b.taste+"<br>最近："+b.last+"<br>小故事："+r.reward+"</div>"+
           "<button class='btn ghost sm' style='width:100%;margin-top:7px' data-cy-chat='"+r.id+"'>记一次真诚互动</button></div>";
       });
@@ -3721,7 +3791,8 @@
       var x=c.getContext("2d"),g=x.createLinearGradient(0,0,640,960);
       g.addColorStop(0,"#2b2145");g.addColorStop(.5,"#15243a");g.addColorStop(1,"#0f1220");
       x.fillStyle=g;x.fillRect(0,0,640,960);
-      x.fillStyle="rgba(255,207,92,.13)";x.beginPath();x.arc(540,120,150,0,Math.PI*2);x.fill();
+      // v10.3：装饰圆改用多重同心描边，避免半透明填充在部分环境渲染成不透明灰块
+      [150,120,90].forEach(function(rr,i){x.strokeStyle="rgba(255,207,92,"+(0.16-i*0.04)+")";x.lineWidth=2;x.beginPath();x.arc(540,120,rr,0,Math.PI*2);x.stroke()});
       x.fillStyle="#ffcf5c";x.font="bold 44px sans-serif";x.fillText("城角夜市苑",44,86);
       x.fillStyle="#a8b0d8";x.font="22px sans-serif";x.fillText("第 "+r.day+" 天 · 今晚成绩单",44,126);
       x.fillStyle=r.profit>=0?"#5ee6a8":"#ff6b8a";x.font="bold 86px sans-serif";x.fillText((r.profit>=0?"+":"")+r.profit+" 元",44,236);
