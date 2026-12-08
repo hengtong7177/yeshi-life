@@ -1987,6 +1987,7 @@
     if(d.rep)S.rep=Math.min(5,(S.rep||3)+d.rep);
     addClue("开局身份",d.clues||1);
     save();renderHub();renderModeUI();show("hub");
+    var qd=$("cyQuick");if(qd)qd.style.display="flex";
     if(pendingClueStage){var st=pendingClueStage;pendingClueStage=null;setTimeout(function(){showClueStage(st)},500)}
     setTimeout(function(){toast("身份已定："+d.name+" · 开局线索 +"+(d.clues||1)+" · 老巷三扇门已开启")},220);
   }
@@ -2206,7 +2207,7 @@
   $("startBtn").onclick=function(){
     PLAT.scenes.yeshi.firstPlay=today();save();
     SFX.play('click');checkReturnGift();
-    if(!PLAT.shared.openingDone){show("opening");return}
+    if(!PLAT.shared.openingDone){show("opening");var q=$("cyQuick");if(q)q.style.display="none";return}
     renderHub();renderModeUI();show("hub");
   };
 
@@ -3785,7 +3786,7 @@
 
     function cyUpdateLive(){
       var playing=$("play").classList.contains("on");
-      cyQuick.style.display=(playing||$("intro").classList.contains("on"))?"none":"flex";
+      cyQuick.style.display=(playing||$("intro").classList.contains("on")||$("opening").classList.contains("on"))?"none":"flex";
       cyLive.style.display=playing?"block":"none";
       cyUpdateAutoUI();
       if(!playing||!G)return;
