@@ -65,7 +65,10 @@ AD.init();
 // ---------- 游戏状态 ----------
 var save = core.loadSave();
 try { core.reportRankScore(save, false); } catch (e) {}
-var scene = 'home';           // home | prep | play | cook | result | city | codex | album | daily | cloud | rank | skin
+// v9：首次进入先做身份选择（无注册/无授权），老档直达首页
+var scene = save.shared.openingDone ? 'home' : 'opening'; // opening | home | prep | play | cook | result | probe | city | codex | album | daily | cloud | rank | skin
+var homeMore = false;
+var nearMiss = null;
 var prevScene = 'home';       // 子页面返回目标
 var customers = [];
 var stats = null;
@@ -100,6 +103,29 @@ try {
 
 function note(t, ms) { toast.text = t; toast.until = Date.now() + (ms || 1800); }
 
+// ---------- v9 开场身份选择：不注册、不授权，三种活法立刻开摊 ----------
+var OPENING_ROLES = [
+  { id: 'smoke', em: '🍢', name: '烟火守摊人', sub: '客流起手更旺', coin: 0, rep: 0, clues: 1,
+    desc: '你把摊位擦得发亮。今夜客流 +1，开局线索 +1。' },
+  { id: 'clue', em: '🔮', name: '秘闻探路人', sub: '线索起手更多', coin: 0, rep: 0, clues: 2,
+    desc: '你把关着的旧木匣撬开了一条缝。开局线索 +2，第一页秘闻立刻可解。' },
+  { id: 'craft', em: '🔥', name: '火候掌勺人', sub: '本钱更宽裕', coin: 40, rep: 0, clues: 1,
+    desc: '你带了自己攒下的本钱。启动金 +40，开局线索 +1。' }
+];
+function chooseIdentity(id) {
+  var d = null;
+  for (var i = 0; i < OPENING_ROLES.length; i++) if (OPENING_ROLES[i].id === id) d = OPENING_ROLES[i];
+  if (!d) d = OPENING_ROLES[0];
+  save.shared.identity = d.id;
+  save.shared.openingDone = true;
+  if (d.coin) save.shared.coins += d.coin;
+  if (d.rep) save.shared.rep = Math.min(5, save.shared.rep + d.rep);
+  core.addClue(save, d.clues || 1);
+  core.saveSave(save);
+  scene = 'home'; homeMore = false;
+  setTimeout(function () { note('身份已定：' + d.name + ' · 开局线索 +' + (d.clues || 1) + '，老巷三扇门已开启', 2800); }, 260);
+}
+
 // ---------- 分享复访：只给小额补给，不强制分享，不影响主流程 ----------
 function todayKey() { return core.todayKey(); }
 function shareGame() {
@@ -123,7 +149,13 @@ function claimReturnBonus() {
   var yesterday = new Date(); yesterday.setDate(yesterday.getDate() - 1);
   var yKey = yesterday.getFullYear() + '-' + (yesterday.getMonth() + 1) + '-' + yesterday.getDate();
   save.shared.streak = save.shared.lastVisitDay === yKey ? (save.shared.streak || 1) + 1 : 1;
-  var bonus = save.shared.streak >= 3 ? 20 : 10;
+  // v10 补漏：回访奖励按缺席天数缩放（封顶5天），离开越久补给越厚
+  var gapDays = 1;
+  if (save.shared.lastVisitDay) {
+    var prev = new Date(save.shared.lastVisitDay.replace(/-/g, '/'));
+    if (!isNaN(prev.getTime())) gapDays = Math.max(1, Math.min(5, Math.floor((Date.now() - prev.getTime()) / 86400000)));
+  }
+  var bonus = (save.shared.streak >= 3 ? 20 : 10) + gapDays * 12;
   save.shared.coins += bonus;
   // 好友推荐回流补给：被推荐人回访达标后可领，与是否分享无关（合规）
   var refCoin = 0;
@@ -133,26 +165,67 @@ function claimReturnBonus() {
   save.shared.lastVisitDay = key;
   core.saveSave(save);
   setTimeout(function () {
+    if (save.shared.openingDone) note('✅ 已恢复本机进度 · 离线也能继续摆摊', 2000);
     note('回访第 ' + save.shared.streak + ' 天 · 补给 +' + bonus + (refCoin ? ' + 结伴' + refCoin : '') + ' 元', 2600);
+    if (gapDays >= 2) {
+      rewardModal = {
+        em: '🏮', title: '街坊都念叨你', reveal: Date.now(),
+        lines: [
+          '你离开了 ' + gapDays + ' 天，摊子一直给你留着。',
+          '老街坊攒了一段新故事，等你今晚来听。',
+          '回访补给 +' + bonus + ' 元' + (refCoin ? ' · 结伴 +' + refCoin + ' 元' : ''),
+          '连续回访第 ' + save.shared.streak + ' 天 · ' + (save.shared.streak >= 7 ? '已是城角老主顾 ✦' : '明晚还有新商机')
+        ],
+        actions: [{ t: '收下补给，开摊', f: function () { rewardModal = null; } }]
+      };
+    }
   }, 500);
 }
 claimReturnBonus();
 
-// ---------- 音效（Web Audio / wx 可用 createInnerAudioContext 兜底静音） ----------
+// ---------- 音效：v10 补漏，Web Audio 程序化合成 + 震动兜底（零外部资源） ----------
 var sfxOn = true;
-function beep(freq, dur) {
+var _ac = null;
+function audioCtx() {
+  if (_ac) return _ac;
+  try {
+    if (typeof wx !== 'undefined' && wx.createWebAudioContext) _ac = wx.createWebAudioContext();
+    else if (typeof AudioContext !== 'undefined') _ac = new AudioContext();
+    else if (typeof webkitAudioContext !== 'undefined') _ac = new webkitAudioContext();
+  } catch (e) {}
+  return _ac;
+}
+function tone(freq, dur, type, vol, delay) {
+  if (!sfxOn) return;
+  var c = audioCtx(); if (!c) return;
+  try {
+    var t = c.currentTime + (delay || 0), o = c.createOscillator(), g = c.createGain();
+    o.type = type || 'sine'; o.frequency.setValueAtTime(freq, t);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol || 0.06, t + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + dur + 0.02);
+  } catch (e) {}
+}
+function beep(key) {
   if (!sfxOn) return;
   try {
     if (typeof wx !== 'undefined' && wx.vibrateShort) wx.vibrateShort({ type: 'light' });
   } catch (e) {}
+  if (key === 'coin') { tone(880, .09, 'square', .05); tone(1320, .12, 'sine', .045, .07); }
+  else if (key === 'perfect') { [523, 659, 784, 1047].forEach(function (f, i) { tone(f, .18, 'sine', .06, i * .07); }); }
+  else if (key === 'levelup') { [523, 659, 784, 1047, 1319].forEach(function (f, i) { tone(f, .16, 'triangle', .055, i * .08); }); }
+  else if (key === 'fail') { tone(180, .25, 'sawtooth', .045); }
+  else if (typeof key === 'number') { tone(key, .05, 'sine', .05); }
+  else { tone(620, .06, 'sine', .045); }
 }
 
 // ---------- 人间纪实版 v7：四模式 ----------
 var GAME_MODES = [
-  { id: 'novice',  em: '🌱', name: '新手试炼', sub: '创业起步', sec: 75, note: '时间更宽裕，先学会摆摊' },
-  { id: 'formal',  em: '🔥', name: '正式经营', sub: '深耕实干', sec: 60, note: '标准节奏，拼复盘与品质' },
-  { id: 'extreme', em: '⚡', name: '极限挑战', sub: '破局创新', sec: 45, note: '时间更紧，波动更真实' },
-  { id: 'archive', em: '📖', name: '成长档案', sub: '创业图鉴', sec: 0,  note: '查看隐性成长、经营格局与熟客故事' }
+  { id: 'novice',  em: '🌱', name: '初入市井', sub: '启摊试炼', sec: 75, note: '时间更宽裕，先学会摆摊' },
+  { id: 'formal',  em: '🔥', name: '正经营生', sub: '深耕实干', sec: 60, note: '标准节奏，拼复盘与品质' },
+  { id: 'extreme', em: '⚡', name: '破局争锋', sub: '逆风拓局', sec: 45, note: '时间更紧，波动更真实' },
+  { id: 'archive', em: '📖', name: '行商年鉴', sub: '创业图鉴', sec: 0,  note: '查看隐性成长、经营格局与熟客故事' }
 ];
 function currentMode() {
   var m = save.shared.mode || 'formal';
@@ -196,8 +269,9 @@ function openCook(c) {
 function doCook() {
   if (!cook) return;
   var c = cook.customer;
-  // CY3：手艺成长拓宽火候判定窗口（百分点），成长可被玩家真实感知
-  var r = core.judgeCook(cook.pos, save.shared.rep, core.cookTolerance(save) * 100);
+  // v9 首单保护：第一晚第一份必完美，避免新用户第一口就吃到挫败
+  var protectedFirst = save.scene.day === 1 && stats.sold === 0 && !(save.shared.bestCombo || 0);
+  var r = protectedFirst ? core.judgeCook(50, 5, 10) : core.judgeCook(cook.pos, save.shared.rep, core.cookTolerance(save) * 100);
   var g = core.GOODS[save.scene.shelf];
   var batch = core.consumeStock(save, save.scene.shelf);
   if (!batch) { note('没货了'); scene = 'play'; cook = null; return; }
@@ -214,7 +288,7 @@ function doCook() {
     if (r.perfect) stats.perfect++;
     // CY3：销售收入在成交时已实时入账，计入 paidOut，收摊结算只补差额，避免重复入账
     save.shared.coins += income; stats.paidOut = (stats.paidOut || 0) + income;
-    qualityText = (r.perfect ? '完美出锅 +' : '出锅 +') + income;
+    qualityText = (protectedFirst ? '开张大吉·完美出锅 +' : (r.perfect ? '完美出锅 +' : '出锅 +')) + income;
     if (c.want === save.scene.shelf) qualityText += ' · 正合口味';
     if (stats.combo >= 3) qualityText += ' · 连击×' + stats.combo;
     if (c.rare && c.bonus > 0) {
@@ -226,7 +300,7 @@ function doCook() {
       if (bond) qualityText += ' · ' + bond.name + '成为朋友';
       else qualityText += ' · ' + c.regular.name + '常来了';
     }
-    beep();
+    beep(r.perfect || protectedFirst ? 'perfect' : 'coin');
   }
   customers = customers.filter(function (x) { return x !== c; });
   note(qualityText, 1400);
@@ -236,8 +310,21 @@ function doCook() {
 function endBusiness() {
   var stall = core.STALLS[save.scene.stall];
   var lost = core.expireStock(save);
+  var goal = 60 + Math.max(0, save.scene.day - 1) * 15;
   var res = core.settleDay(save, stall, stats);
   res.expired = lost;
+  // v9 差一点：目标没达成时给出明确缺口，制造"再来一晚"的未完成感
+  nearMiss = res.profit < goal ? { gap: goal - res.profit, goal: goal } : null;
+  res.nearMiss = nearMiss;
+  // v10.5 新手正向体验：首局补足到至少 +5（必盈），第2局兜底到 -5，第3局起不再补
+  var reliefFloor = save.scene.day === 1 ? 5 : (save.scene.day === 2 ? -5 : null);
+  if (reliefFloor !== null && res.profit < reliefFloor) {
+    var relief = Math.min(60, reliefFloor - res.profit + 8);
+    res.firstNightRelief = relief;
+    res.reliefDay = save.scene.day;
+    save.shared.coins += relief;
+    core.saveSave(save);
+  }
   resultData = res;
   try { core.reportRankScore(save, true); } catch (e) {}
   scene = 'result';
@@ -341,6 +428,30 @@ function openSub(s) {
 }
 function backSub() { scene = prevScene || 'home'; }
 
+// ---------- v9 探秘老巷：开局即可推开，每扇门即时奖励且永久加成客流 ----------
+function openProbe() { scene = 'probe'; }
+function doProbe(id) {
+  var r = core.openProbeDoor(save, id);
+  if (!r.ok) { note(r.msg); return; }
+  var opened = (save.shared.probeDone || []).length;
+  var lines = [
+    r.def.story,
+    '🔮 线索 +' + r.clues + ' · 秘闻匣 ' + (save.shared.clues || 0) + '/6',
+    '💰 启动金 +' + (r.coin || 0) + ' 元',
+    '👥 永久客流 +2% · 每晚多一拨人',
+    '🎯 已探 ' + opened + '/3 扇 · ' + (opened < 3 ? ('还差 ' + (3 - opened) + ' 扇解锁老巷终章') : '三扇全开 · 老巷终章已解锁'),
+    '永久效果：每探过一扇门，全城客流 +2%'
+  ];
+  rewardModal = {
+    em: r.def.em, title: '推开「' + r.def.name + '」', lines: lines, reveal: Date.now(),
+    actions: [
+      { t: '再探一扇', f: function () { rewardModal = null; scene = 'probe'; } },
+      { t: '回到夜市', f: function () { rewardModal = null; scene = 'home'; } }
+    ]
+  };
+  beep('levelup');
+}
+
 // ---------- 小城创业 ----------
 function doUnlockCity() {
   var r = core.unlockCity(save);
@@ -404,7 +515,7 @@ function openSurprise() {
   var lines = [r.text, '惊喜补给 +' + r.coin + ' 元' + (r.clue ? ' · 木匣线索 +' + r.clue : '')];
   lines.push('连续惊喜第 ' + r.streak + ' 天，明天的惊喜会不一样');
   rewardModal = { em: r.em, title: r.name, lines: lines, actions: [{ t: '收下这份惊喜', f: function () { rewardModal = null; } }] };
-  beep();
+  beep('levelup');
 }
 function openTitles() {
   var pr = core.tierProgress(save);
@@ -419,14 +530,16 @@ function openTitles() {
     actions: [{ t: '复制战绩卡炫耀', f: doBattleCard }, { t: '关闭', f: function () { rewardModal = null; } }]
   };
 }
-function doBattleCard() {
+function doBattleCard(fromResult) {
   var card = core.battleCard(save);
   try {
     if (typeof wx !== 'undefined' && wx.setClipboardData) wx.setClipboardData({ data: card });
     else if (typeof navigator !== 'undefined' && navigator.clipboard) navigator.clipboard.writeText(card);
-    note('战绩卡已复制，可发到微信群或朋友圈', 2200);
+    note('成绩单已复制 · 含净利/口碑/秘闻进度，可发微信群或朋友圈', 2600);
   } catch (e) { note('复制失败，可在操作卡中查看'); }
+  beep('coin');
   rewardModal = null;
+  if (fromResult) scene = 'result';
 }
 function openShareCard() {
   var refCode = core.myRefCode(save);
@@ -446,6 +559,22 @@ function openShareCard() {
 }
 function showResultRewards(r) {
   var lines = [];
+  // v10 补漏：第 7 天里程碑纪念卡，一次性展示（用 shared 字段去重，跨存档持久）
+  if ((save.shared.streak || 0) >= 7 && save.shared.weekCardShown !== 7) {
+    save.shared.weekCardShown = 7;
+    try { core.saveSave(save); } catch (e) {}
+    rewardModal = {
+      em: '🏮', title: '七日纪念 · 城角老主顾', reveal: Date.now(),
+      lines: [
+        '你连续来了 ' + save.shared.streak + ' 天，这条街已经认得你。',
+        '累计营收 ' + Math.round(save.shared.totalRevenue || 0) + ' 元 · 秘闻匣 ' + (save.shared.clues || 0) + '/6',
+        '第 7 天不是终点：老巷终章与更多熟客故事还在等你。',
+        '收好这张纪念，明晚的城角夜市照常开张 ✦'
+      ],
+      actions: [{ t: '收下纪念，继续经营', f: function () { rewardModal = null; } }]
+    };
+    return;
+  }
   if (r.tierGain && r.tierGain.got.length) lines.push('🎊 层级突破：' + r.tierGain.got.join('、'));
   if (r.record && r.record.combo) lines.push('⚡ 打破连击纪录：×' + save.shared.bestCombo);
   if (r.record && r.record.profit) lines.push('💰 打破单晚净利纪录：' + Math.round(save.shared.bestProfit));
@@ -457,13 +586,24 @@ function showResultRewards(r) {
 function drawRewardModal() {
   if (!rewardModal) return;
   ui.rect(0, 0, W, H, 0, '#000000b0');
-  var pad = 24, boxY = H / 2 - 190, boxH = 380;
-  ui.rect(pad, boxY, W - 2 * pad, boxH, 16, ui.colors.panel);
+  var pad = 24, boxY = H / 2 - 205, boxH = 410;
+  ui.card3d(pad, boxY, W - 2 * pad, boxH, 16, ui.colors.panel, true);
   ui.text(rewardModal.em, W / 2, boxY + 40, 30, ui.colors.gold, 'center');
   ui.text(rewardModal.title, W / 2, boxY + 78, 20, ui.colors.text, 'center', true);
   var y = boxY + 116;
-  for (var i = 0; i < rewardModal.lines.length; i++) {
-    y = ui.wrap(rewardModal.lines[i], pad + 18, y, W - 2 * pad - 36, 24, 14, ui.colors.sub) + 6;
+  // v10 一炮六红：带 reveal 的弹层按 220ms 阶梯逐条揭示，每条配一声轻音
+  var lines = rewardModal.lines || [];
+  var shown = lines.length;
+  if (rewardModal.reveal) {
+    shown = Math.min(lines.length, Math.floor((Date.now() - rewardModal.reveal) / 220) + 1);
+    if (shown < 1) shown = 1;
+    if (shown !== rewardModal._shown) {
+      rewardModal._shown = shown;
+      try { tone(shown >= lines.length ? 1047 : 660 + shown * 60, .09, 'sine', .05); } catch (e) {}
+    }
+  }
+  for (var i = 0; i < shown; i++) {
+    y = ui.wrap(lines[i], pad + 18, y, W - 2 * pad - 36, 24, 14, ui.colors.sub) + 6;
   }
   var acts = rewardModal.actions || [];
   var bw = (W - 2 * pad - 36 - (acts.length - 1) * 10) / acts.length;
@@ -484,9 +624,12 @@ function render() {
 
   // 顶部状态栏
   ui.text(skin.em + ' ' + CONFIG.GAME_NAME, pad, 28, 20, ui.colors.gold, 'left', true);
-  ui.text('💰' + save.shared.coins + '  ⭐' + save.shared.rep.toFixed(1) + '  📅第' + save.scene.day + '天', W - pad, 28, 14, ui.colors.text, 'right', true);
+  // v10.4 元宝符号：程序化元宝 + 金额（金额口径仍为「元」）
+  ui.text('🪙' + save.shared.coins + '  ⭐' + save.shared.rep.toFixed(1) + '  📅第' + save.scene.day + '天', W - pad, 28, 14, ui.colors.text, 'right', true);
 
-  if (scene === 'home') renderHome(pad, top);
+  if (scene === 'opening') renderOpening(pad, top);
+  else if (scene === 'probe') renderProbe(pad, top);
+  else if (scene === 'home') renderHome(pad, top);
   else if (scene === 'prep') renderPrep(pad, top);
   else if (scene === 'play') renderPlay(pad, top);
   else if (scene === 'cook') renderPlay(pad, top), renderCook(pad);
@@ -512,15 +655,44 @@ function render() {
 }
 
 function renderHome(pad, top) {
-  ui.text('城角夜市苑', W / 2, top + 20, 24, ui.colors.text, 'center', true);
-  ui.text('城角夜市苑 · 深度人性化真实案例版', W / 2, top + 44, 12, ui.colors.gold, 'center');
-  // 当前称号条：一眼看到"我是谁"
   var tier = core.rewardTier(save);
-  ui.rect(W / 2 - 124, top + 56, 248, 28, 15, ui.colors.panel2);
-  ui.text(tier.em + ' ' + tier.name + ' · ' + tier.sub, W / 2, top + 70, 12, ui.colors.gold, 'center', true);
-  ui.wrap('摆摊不是娱乐，是人生考场；盈亏是生活，冷暖是人间，坚持是信仰。10个真实案例、善恶平衡、隐性成长。', pad + 5, top + 90, W - 2 * pad - 10, 19, 10);
-  // 四模式：真实影响营业时长，成长档案为独立子页
-  var mw = (W - 2 * pad - 18) / 4, my = top + 122;
+  ui.text('城角夜市苑', W / 2, top + 16, 24, ui.colors.text, 'center', true);
+  ui.text('经营一夜，揭开一页城角秘闻', W / 2, top + 40, 12, ui.colors.gold, 'center');
+  ui.rect(W / 2 - 124, top + 56, 248, 26, 15, ui.colors.panel2);
+  ui.text(tier.em + ' ' + tier.name + ' · ' + tier.sub, W / 2, top + 69, 12, ui.colors.gold, 'center', true);
+
+  // v9 钩子常驻：秘闻进度 + 连续盈利，进首页三秒就知道今晚要做什么
+  var clues = save.shared.clues || 0, stage = core.mysteryStage(save);
+  var nextStory = core.MYSTERY_STORY[Math.min(core.MYSTERY_STORY.length - 1, stage + 1)];
+  var needGap = nextStory ? Math.max(0, nextStory.need - clues) : 0;
+  // v10.2：夜市智囊·小满（本地规则，零云端/零审核风险）
+  var rs = save.shared.runStreak || 0;
+  var advice = rs === 2 ? '🔥 连续盈利 2/3 晚，今晚稳住就能解锁永久客流 +2'
+    : (needGap > 0 && needGap <= 3 ? '🔮 秘闻匣只差 ' + needGap + ' 片，今晚留意稀有客人'
+    : (save.scene.day <= 1 ? '🌙 第一晚先熟悉摊位，收摊后老巷会给你第一次探秘'
+    : '🤖 小满：看天气再进货，稳住火候，熟客会记住你的味道'));
+  ui.xiaomanAvatar(pad + 16, top + 96, 11);
+  ui.wrap('小满建议：' + advice, pad + 32, top + 88, W - 2 * pad - 38, 16, 10, '#5ec8e8');
+  var hy = top + 108;
+  var tp = core.tierProgress(save);
+  ui.card3d(pad, hy, W - 2 * pad, 108, 12, '#2b2340', true);
+  ui.text('🔮 秘闻匣 ' + clues + '/6 · 老巷三扇门已开' + (stage > 0 ? ' · 已解第' + stage + '页' : ''), pad + 12, hy + 14, 12, ui.colors.gold, 'left', true);
+  ui.wrap(needGap > 0 ? ('匣底有什么在动……再凑 ' + needGap + ' 片线索，下一段往事就会开口 ✦') : '匣子的故事已全部拼齐 ✦', pad + 12, hy + 30, W - 2 * pad - 24, 16, 10);
+  ui.bar(pad + 12, hy + 48, W - 2 * pad - 24, 5, Math.min(100, clues / 6 * 100), ui.colors.gold);
+  ui.text('连续盈利 ' + (save.shared.runStreak || 0) + '/3 · 满3晚解锁黄金夜客流', pad + 12, hy + 62, 9, ui.colors.sub);
+  if (tp.next) {
+    ui.text('下一级 ' + tp.next.em + tp.next.name + ' · ' + tp.text, pad + 12, hy + 80, 9, ui.colors.gold, 'left', true);
+    ui.bar(pad + 12, hy + 94, W - 2 * pad - 24, 5, tp.pct, ui.colors.gold);
+  } else {
+    ui.text('已登顶 · 城角传说 ✦', pad + 12, hy + 86, 10, ui.colors.gold, 'left', true);
+  }
+
+  var y = hy + 118;
+  ui.button('开始我在人间的一夜', W / 2 - 150, y, 300, 48, goPrep, { fill: ui.colors.gold, color: '#1a1200', size: 17 });
+  ui.button('🔮 进老巷探秘', W / 2 - 150, y + 56, 145, 42, openProbe, { size: 13, fill: ui.colors.panel2 });
+  ui.button('📤 喊朋友搭伙', W / 2 + 5, y + 56, 145, 42, openShareCard, { size: 12, fill: ui.colors.panel2 });
+
+  var mw = (W - 2 * pad - 18) / 4, my = y + 108;
   for (var m = 0; m < GAME_MODES.length; m++) {
     (function (def, idx) {
       var sel = (save.shared.mode || 'formal') === def.id;
@@ -531,37 +703,92 @@ function renderHome(pad, top) {
   }
   var cur = currentMode();
   ui.text('当前：' + cur.name + '·' + cur.sub + ' · ' + cur.note, W / 2, my + 46, 10, ui.colors.sub, 'center');
-  var y = my + 58;
-  ui.button('开始我在人间的一夜', W / 2 - 110, y, 220, 44, goPrep, { fill: ui.colors.gold, color: '#1a1200', size: 18 });
 
-  // 功能中心：2 列网格（含奖励入口 + 成长档案）
-  var gx = pad, gw = (W - 2 * pad - 12) / 2, gh = 36, gy0 = y + 54;
+  // 首屏只放四个高频入口，其余收进“更多功能”，避免 11 个按钮把新用户淹没
+  var gw = (W - 2 * pad - 12) / 2, gh = 36, gy0 = my + 58;
   var ready = core.surpriseReady(save);
-  var menu = [
+  var quick = [
     { em: ready ? '🎁' : '📦', t: ready ? '每日惊喜·可领' : '惊喜明日再来', f: openSurprise, hot: ready },
     { em: '👑', t: '我的称号', f: openTitles },
-    { em: '📖', t: '成长档案', f: function () { openSub('archive'); } },
-    { em: '🏙️', t: '小城创业', f: function () { openSub('city'); } },
-    { em: '🍢', t: '小吃图鉴', f: function () { openSub('codex'); } },
-    { em: '🏆', t: '成就图鉴', f: function () { openSub('album'); } },
-    { em: '📊', t: '经营日报', f: function () { openSub('daily'); } },
-    { em: '🎨', t: '夜市皮肤', f: function () { openSub('skin'); } },
-    { em: '☁️', t: '云存档', f: function () { openSub('cloud'); } },
     { em: '🏅', t: '好友榜', f: function () { openSub('rank'); } },
-    { em: '📤', t: '喊朋友来', f: openShareCard }
+    { em: '📊', t: '经营日报', f: function () { openSub('daily'); } }
   ];
-  for (var i = 0; i < menu.length; i++) {
-    var col = i % 2, row = Math.floor(i / 2);
-    ui.button(menu[i].em + ' ' + menu[i].t, gx + col * (gw + 12), gy0 + row * (gh + 6), gw, gh, menu[i].f,
-      { size: 11, fill: menu[i].hot ? ui.colors.gold : ui.colors.panel2, color: menu[i].hot ? '#1a1200' : ui.colors.text });
+  for (var i = 0; i < quick.length; i++) {
+    (function (it, col, row) {
+      ui.button(it.em + ' ' + it.t, pad + col * (gw + 12), gy0 + row * (gh + 6), gw, gh, it.f,
+        { size: 11, fill: it.hot ? ui.colors.gold : ui.colors.panel2, color: it.hot ? '#1a1200' : ui.colors.text });
+    })(quick[i], i % 2, Math.floor(i / 2));
   }
-  // 隐性成长与心境常驻可见：努力未必立刻盈利，但成长永不清零
+  ui.button(homeMore ? '收起更多功能' : '更多功能：图鉴 / 小城 / 存档 / 皮肤', pad, gy0 + 84, W - 2 * pad, 34,
+    function () { homeMore = !homeMore; }, { size: 11, fill: ui.colors.panel2 });
+  if (homeMore) {
+    var more = [
+      { em: '📖', t: '行商年鉴', f: function () { openSub('archive'); } },
+      { em: '🏙️', t: '小城创业', f: function () { openSub('city'); } },
+      { em: '🍢', t: '小吃图鉴', f: function () { openSub('codex'); } },
+      { em: '🏆', t: '成就图鉴', f: function () { openSub('album'); } },
+      { em: '🎨', t: '夜市皮肤', f: function () { openSub('skin'); } },
+      { em: '☁️', t: '云存档', f: function () { openSub('cloud'); } },
+      { em: '📤', t: '喊朋友来', f: openShareCard }
+    ];
+    for (var j = 0; j < more.length; j++) {
+      (function (it, col, row) {
+        ui.button(it.em + ' ' + it.t, pad + col * (gw + 12), gy0 + 126 + row * (gh + 6), gw, gh, it.f,
+          { size: 11, fill: ui.colors.panel2 });
+      })(more[j], j % 2, Math.floor(j / 2));
+    }
+  } else {
+    ui.wrap('提示：首单必完美；收摊后老巷三扇门会给你第一页秘闻。', pad + 8, gy0 + 132, W - 2 * pad - 16, 20, 11);
+  }
+
   var g = core.growthSnapshot(save), emo = core.emotionState(save);
-  var sy = gy0 + 6 * (gh + 6) + 4;
+  var sy = H - 116;
   ui.rect(pad, sy, W - 2 * pad, 46, 10, ui.colors.panel2);
   ui.text('📈 隐性成长 ' + g.total + '（经验' + g.experience + '·手艺' + g.craft + '·共情' + g.empathy + '·抗压' + g.resilience + '）', pad + 10, sy + 16, 10, ui.colors.gold, 'left', true);
   ui.text(emo.em + ' 心境：' + emo.name + ' · 坚持复盘，慢慢变强', pad + 10, sy + 34, 10, ui.colors.sub);
   ui.text('进度自动存在本机 · 免费试玩 · 无内购无充值', W / 2, H - 18, 10, ui.colors.sub, 'center');
+}
+
+function renderOpening(pad, top) {
+  ui.text('城角夜市苑', W / 2, top + 34, 30, ui.colors.gold, 'center', true);
+  ui.text('开摊之前，先选一种活法', W / 2, top + 72, 14, ui.colors.text, 'center', true);
+  ui.wrap('不用注册，不用授权。选完立刻开摊，开局必得秘闻线索，老巷三扇门同时打开。', pad + 12, top + 98, W - 2 * pad - 24, 20, 11);
+  ui.wrap('🔮 今夜老巷传来三声轻响：铁门后有旧报纸味，布帘后有人说「还是老味道」，木门缝里漏出一盏暖灯。收摊后，你先推开哪一扇？', pad + 12, top + 122, W - 2 * pad - 24, 20, 10);
+  for (var i = 0; i < OPENING_ROLES.length; i++) {
+    (function (d, idx) {
+      var y = top + 142 + idx * 122;
+      ui.card3d(pad, y, W - 2 * pad, 108, 14, ui.colors.panel2, true);
+      ui.text(d.em + ' ' + d.name, pad + 16, y + 24, 17, ui.colors.gold, 'left', true);
+      ui.text(d.sub, W - pad - 16, y + 24, 12, ui.colors.sub, 'right');
+      ui.wrap(d.desc, pad + 16, y + 44, W - 2 * pad - 120, 18, 11);
+      ui.button('就选这个', W - pad - 104, y + 64, 88, 32, function () { chooseIdentity(d.id); },
+        { size: 12, fill: ui.colors.gold, color: '#1a1200' });
+    })(OPENING_ROLES[i], i);
+  }
+  ui.text('进度自动存在本机 · 免费试玩 · 无内购无充值', W / 2, H - 24, 10, ui.colors.sub, 'center');
+}
+
+function renderProbe(pad, top) {
+  subHead('🔮 探秘 · 老巷三扇门', pad, top);
+  var done = save.shared.probeDone || [];
+  ui.wrap('收摊拾来的线索指向这条老巷。推开一扇门，就多读懂城角夜市一点；每扇门都会永久增加客流。', pad + 8, top + 52, W - 2 * pad - 16, 20, 12);
+  ui.text('已探 ' + done.length + '/3 扇 · 秘闻匣 ' + (save.shared.clues || 0) + '/6' + (done.length < 3 ? ' · 还差 ' + (3 - done.length) + ' 扇' : ' · 已全开 ✦'), pad + 8, top + 118, 13, ui.colors.gold, 'left', true);
+  ui.wrap(done.length < 3 ? ['铁门后那张1998年的排班表，还缺一个名字。', '布帘后的老人说「你终于来了」——他等的是谁？', '木门里的旧照片，背面写着一句话。'][done.length] : '三扇门都开了，老巷把最后一句话留给了你。', pad + 8, top + 136, W - 2 * pad - 16, 18, 10);
+  var y = top + 160;
+  for (var i = 0; i < core.PROBE_DOORS.length; i++) {
+    (function (d, idx) {
+      var opened = done.indexOf(d.id) >= 0;
+      var yy = y + idx * 112;
+      ui.rect(pad, yy, W - 2 * pad, 100, 12, opened ? ui.colors.panel2 : '#2b2340');
+      ui.text(d.em + ' ' + d.name + (opened ? ' · 已探过' : ''), pad + 14, yy + 22, 16, opened ? ui.colors.sub : ui.colors.gold, 'left', true);
+      ui.wrap(d.hint, pad + 14, yy + 42, W - 2 * pad - 28, 18, 11);
+      ui.text('推开可得：' + d.reward, pad + 14, yy + 82, 10, ui.colors.gold);
+      ui.button(opened ? '再看一眼' : '推开这扇门', W - pad - 104, yy + 62, 88, 30,
+        opened ? function () { note(d.story, 3200); } : function () { doProbe(d.id); },
+        { size: 11, fill: opened ? ui.colors.panel2 : ui.colors.gold, color: opened ? ui.colors.text : '#1a1200' });
+    })(core.PROBE_DOORS[i], i);
+  }
+  ui.button('返回夜市', W / 2 - 90, H - 70, 180, 44, goHome, { fill: ui.colors.panel2 });
 }
 
 function renderPrep(pad, top) {
@@ -694,7 +921,7 @@ function renderCook(pad) {
 function renderResult(pad, top) {
   var r = resultData;
   ui.text(r.profit >= 0 ? '🌙 今晚赚回来了！' : '😢 今晚没赚回来，明天再战', W / 2, top + 30, 20, r.profit >= 0 ? ui.colors.gold : ui.colors.red, 'center', true);
-  ui.text('本晚净利 ' + (r.profit >= 0 ? '+' : '') + r.profit + ' 元', W / 2, top + 64, 26, ui.colors.text, 'center', true);
+  ui.text('🪙 本晚净利 ' + (r.profit >= 0 ? '+' : '') + r.profit + ' 元', W / 2, top + 64, 26, ui.colors.text, 'center', true);
   var y = top + 110;
   var lines = [
     '营业收入 +' + r.gross, '摊位租金 -' + r.rent, '食材核销 -' + r.foodCost,
@@ -711,9 +938,19 @@ function renderResult(pad, top) {
   if (r.taskReward > 0) { ui.text('每日任务全完成 +' + r.taskReward + ' 元', pad + 10, y, 13, ui.colors.green); y += 26; }
   if (r.debtPaid > 0) { ui.text('自动还借款 ' + r.debtPaid + ' 元', pad + 10, y, 13, ui.colors.sub); y += 26; }
   if (r.mysteryUnlocked) { ui.text('🔮 匣中往事：' + core.MYSTERY_STORY[r.mysteryStage].title, pad + 10, y, 13, ui.colors.gold); y += 26; }
+  if (r.runStreak != null) { ui.text('🔥 连续盈利 ' + r.runStreak + '/3 · 满3晚黄金夜客流 +5%', pad + 10, y, 12, r.runStreak >= 3 ? ui.colors.gold : ui.colors.sub); y += 24; }
+  if (r.nearMiss) { ui.text('差一点：只差 ' + r.nearMiss.gap + ' 元就够今晚目标 ' + r.nearMiss.goal + ' · 老巷三扇门正等你推开', pad + 10, y, 13, ui.colors.red, 'left', true); y += 26; }
+  if (r.firstNightRelief) { ui.text((r.reliefDay === 1 ? '🎁 开张红包：街坊补 +' : '🌱 新手保底：街坊补 +') + r.firstNightRelief + ' 元 · 稳住，明晚更好', pad + 10, y, 13, ui.colors.green, 'left', true); y += 26; }
   if (r.tierGain && r.tierGain.gained > 0) { ui.text('🎊 层级突破奖励 +' + r.tierGain.gained + ' 元 · ' + r.tier.em + r.tier.name, pad + 10, y, 13, ui.colors.gold); y += 26; }
   if (r.record && (r.record.combo || r.record.profit)) { ui.text('⚡ 打破了自己的纪录！', pad + 10, y, 13, ui.colors.gold); y += 26; }
-  ui.button('📖 查看收摊复盘 →', W / 2 - 110, H - 100, 220, 54, function () { scene = 'review'; }, { fill: ui.colors.gold, color: '#1a1200', size: 18 });
+  // v10 补漏：失败反转故事标题内联到结算页，不用三级跳转就能读到
+  if (r.review && r.review.title) {
+    ui.text('📖 ' + r.review.title, pad + 10, y, 12, ui.colors.gold, 'left', true); y += 22;
+    if (r.review.verdict) { ui.text(r.review.verdict, pad + 10, y, 12, '#5ec8e8', 'left', true); y += 22; }
+  }
+  ui.button('🔮 今夜线索到手，去老巷看看', W / 2 - 130, H - 168, 260, 44, openProbe, { fill: ui.colors.panel2, size: 14 });
+  ui.button('📤 晒今晚成绩单', W / 2 - 130, H - 116, 260, 44, function () { doBattleCard(true); }, { fill: ui.colors.panel2, size: 14 });
+  ui.button('📖 查看收摊复盘 →', W / 2 - 110, H - 62, 220, 48, function () { scene = 'review'; }, { fill: ui.colors.gold, color: '#1a1200', size: 18 });
 }
 var resultData = null;
 
@@ -764,7 +1001,7 @@ function renderReview2(pad, top) {
 
 // ---------- 人间纪实版：成长档案 · 创业图鉴 ----------
 function renderArchive(pad, top) {
-  subHead('📖 成长档案 · 创业图鉴', pad, top);
+  subHead('📖 行商年鉴 · 创业图鉴', pad, top);
   var g = core.growthSnapshot(save), emo = core.emotionState(save);
   var y = top + 50;
   var lv = save.shared.lifeView || {}, kb = save.shared.kindBalance || {};
@@ -805,7 +1042,7 @@ function renderCity(pad, top) {
   var lv = core.cityLevel(save);
   ui.text('你的产业：' + lv.em + ' ' + lv.name, pad, y, 17, ui.colors.text, 'left', true);
   ui.text('每日租金 +' + lv.income + ' 元 · 累计收租 ' + Math.round(save.shared.cityIncome) + ' 元', pad, y + 30, 13, ui.colors.gold);
-  ui.wrap('随着累计营收增长，产业会自动升级：街边小店(300) → 连锁档口(900)。每天来收一次租即可。', pad, y + 60, W - 2 * pad, 22, 12);
+  ui.wrap('随着累计营收增长，产业会自动升级：街边小肆(300) → 小城连锁铺(900)。每天来收一次租即可。', pad, y + 60, W - 2 * pad, 22, 12);
   var got = save.shared.cityDay === todayKey();
   ui.button(got ? '✅ 今天已收租，明天再来' : '💰 收取今日租金 +' + lv.income, pad, y + 130, W - 2 * pad, 52,
     got ? null : doCollectCity, { size: 17, fill: got ? '#2a2c3a' : ui.colors.green, color: got ? '#6a6c80' : '#08210f', disabled: got });

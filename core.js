@@ -66,39 +66,41 @@ var DEF_SHARED = {
   perspective: 0, lifeView: { days: 0, events: 0, good: 0, bad: 0, gov: 0, stories: 0 },
   kindBalance: { good: 0, bad: 0, gov: 0 },
   fixedCostPaid: 0, environment: 0,
-  saveVersion: 8
+  // v9 开局钩子：身份选择 / 探秘老巷 / 连续盈利损失厌恶
+  openingDone: false, identity: '', runStreak: 0, probeDone: [],
+  saveVersion: 9
 };
 
 // 12 种小吃：wantRate 之和约等于 1，用于顾客点单概率
 var GOODS = {
-  jianbing: { name: '煎饼果子', cost: 6, price: 14, keep: 1, emoji: '煎饼', unlock: 0, wantRate: 0.14 },
-  lengmian: { name: '烤冷面', cost: 7, price: 16, keep: 1, emoji: '冷面', unlock: 0, wantRate: 0.11 },
-  kaochang: { name: '烤肠', cost: 5, price: 12, keep: 1, emoji: '烤肠', unlock: 0, wantRate: 0.11 },
-  shaobing: { name: '烤炉饼', cost: 4, price: 11, keep: 2, emoji: '炉饼', unlock: 40, wantRate: 0.09 },
-  naicha: { name: '手打柠檬茶', cost: 5, price: 13, keep: 1, emoji: '柠檬茶', unlock: 100, wantRate: 0.09 },
-  zhachuan: { name: '炸串', cost: 8, price: 19, keep: 1, emoji: '炸串', unlock: 220, wantRate: 0.10 },
-  tanghulu: { name: '冰糖葫芦', cost: 3, price: 9, keep: 2, emoji: '糖葫芦', unlock: 0, wantRate: 0.08 },
-  kaoyu: { name: '铁板鱿鱼', cost: 9, price: 22, keep: 1, emoji: '鱿鱼', unlock: 350, wantRate: 0.08 },
-  douhua: { name: '豆腐脑', cost: 4, price: 10, keep: 1, emoji: '豆腐脑', unlock: 500, wantRate: 0.07 },
-  bingfen: { name: '手搓冰粉', cost: 5, price: 13, keep: 1, emoji: '冰粉', unlock: 700, wantRate: 0.06 },
-  roujiamo: { name: '腊汁肉夹馍', cost: 10, price: 23, keep: 2, emoji: '肉夹馍', unlock: 950, wantRate: 0.04 },
-  yaxue: { name: '鸭血粉丝汤', cost: 11, price: 25, keep: 1, emoji: '粉丝汤', unlock: 1300, wantRate: 0.03 }
+  jianbing: { name: '津门古法煎饼', cost: 6, price: 14, keep: 1, emoji: '煎饼', unlock: 0, wantRate: 0.14 },
+  lengmian: { name: '巷口炙冷面', cost: 7, price: 16, keep: 1, emoji: '冷面', unlock: 0, wantRate: 0.11 },
+  kaochang: { name: '炙香烤肠', cost: 5, price: 12, keep: 1, emoji: '烤肠', unlock: 0, wantRate: 0.11 },
+  shaobing: { name: '古法烤炉饼', cost: 4, price: 11, keep: 2, emoji: '炉饼', unlock: 40, wantRate: 0.09 },
+  naicha: { name: '新式柠香茶', cost: 5, price: 13, keep: 1, emoji: '柠檬茶', unlock: 100, wantRate: 0.09 },
+  zhachuan: { name: '炭火炸串', cost: 8, price: 19, keep: 1, emoji: '炸串', unlock: 220, wantRate: 0.10 },
+  tanghulu: { name: '老巷冰糖葫芦', cost: 3, price: 9, keep: 2, emoji: '糖葫芦', unlock: 0, wantRate: 0.08 },
+  kaoyu: { name: '炭烤鱿鱼', cost: 9, price: 22, keep: 1, emoji: '鱿鱼', unlock: 350, wantRate: 0.08 },
+  douhua: { name: '晨市豆腐脑', cost: 4, price: 10, keep: 1, emoji: '豆腐脑', unlock: 500, wantRate: 0.07 },
+  bingfen: { name: '古法手搓冰粉', cost: 5, price: 13, keep: 1, emoji: '冰粉', unlock: 700, wantRate: 0.06 },
+  roujiamo: { name: '关中腊汁肉夹馍', cost: 10, price: 23, keep: 2, emoji: '肉夹馍', unlock: 950, wantRate: 0.04 },
+  yaxue: { name: '秦淮鸭血粉丝汤', cost: 11, price: 25, keep: 1, emoji: '粉丝汤', unlock: 1300, wantRate: 0.03 }
 };
 
 // 皮肤：只改视觉与少许客流/小费加成，不涉及任何付费
 var SKINS = [
-  { id: 'default', name: '烟火夜市', em: '🏮', bg: '#12142a', accent: '#ffc94d', need: '默认拥有', flow: 0, tip: 0, ok: function () { return true; } },
-  { id: 'dusk', name: '黄昏街角', em: '🌆', bg: '#2a1b2e', accent: '#ff9d6c', need: '累计营收≥300', flow: 1, tip: 0, ok: function (s) { return s.shared.totalRevenue >= 300; } },
-  { id: 'neon', name: '霓虹不夜', em: '🌃', bg: '#0f1c33', accent: '#5be3ff', need: '口碑≥4.2', flow: 2, tip: 1, ok: function (s) { return s.shared.rep >= 4.2; } },
-  { id: 'dawn', name: '清晨早市', em: '🌅', bg: '#1e2a22', accent: '#ffe08a', need: '经营到第8天', flow: 1, tip: 2, ok: function (s) { return s.scene.day >= 8; } }
+  { id: 'default', name: '素木旧摊', em: '🏮', bg: '#12142a', accent: '#ffc94d', need: '默认拥有', flow: 0, tip: 0, ok: function () { return true; } },
+  { id: 'dusk', name: '暮色旧巷', em: '🌆', bg: '#2a1b2e', accent: '#ff9d6c', need: '累计营收≥300', flow: 1, tip: 0, ok: function (s) { return s.shared.totalRevenue >= 300; } },
+  { id: 'neon', name: '霓虹夜肆', em: '🌃', bg: '#0f1c33', accent: '#5be3ff', need: '口碑≥4.2', flow: 2, tip: 1, ok: function (s) { return s.shared.rep >= 4.2; } },
+  { id: 'dawn', name: '晨光早市', em: '🌅', bg: '#1e2a22', accent: '#ffe08a', need: '经营到第8天', flow: 1, tip: 2, ok: function (s) { return s.scene.day >= 8; } }
 ];
 
 // 成就图鉴：完成后可领取一次性金币，纯荣誉系统
 var ACHIEVEMENTS = [
-  { id: 'firstBuck', em: '🌱', name: '第一桶金', desc: '累计营收达到 100', rw: 20, ok: function (s) { return s.shared.totalRevenue >= 100; } },
-  { id: 'streetStar', em: '⭐', name: '街边红人', desc: '口碑达到 4.5', rw: 40, ok: function (s) { return s.shared.rep >= 4.5; } },
+  { id: 'firstBuck', em: '🌱', name: '初摊启市', desc: '累计营收达到 100', rw: 20, ok: function (s) { return s.shared.totalRevenue >= 100; } },
+  { id: 'streetStar', em: '⭐', name: '一巷闻名', desc: '口碑达到 4.5', rw: 40, ok: function (s) { return s.shared.rep >= 4.5; } },
   { id: 'regularFriend', em: '💌', name: '四方皆熟', desc: '与 3 位常客成为朋友', rw: 40, ok: function (s) { var b = s.shared.bonds || {}; return Object.keys(b).filter(function (k) { return b[k] >= 3; }).length >= 3; } },
-  { id: 'perfectTen', em: '🔥', name: '火候大师', desc: '完美出锅累计 10 次', rw: 35, ok: function (s) { return s.shared.perfect >= 10; } },
+  { id: 'perfectTen', em: '🔥', name: '火候宗师', desc: '完美出锅累计 10 次', rw: 35, ok: function (s) { return s.shared.perfect >= 10; } },
   { id: 'foodie', em: '🍢', name: '百味齐全', desc: '解锁 8 种小吃', rw: 50, ok: function (s) { return Object.keys(GOODS).filter(function (k) { return s.shared.totalRevenue >= GOODS[k].unlock; }).length >= 8; } },
   { id: 'cityBoss', em: '🏙️', name: '小城掌柜', desc: '开张小城创业场景', rw: 60, ok: function (s) { return !!s.shared.cityUnlocked; } },
   { id: 'clueAll', em: '🔮', name: '匣中旧事', desc: '解开所有神秘线索', rw: 70, ok: function (s) { return (s.shared.clues || 0) >= 50; } },
@@ -115,15 +117,15 @@ var ACHIEVEMENTS = [
 
 // 跨层级成长阶梯：每跨一级给一次性金币 + 永久称号，成就墙/好友榜/战绩卡可展示
 var REWARD_TIERS = [
-  { id: 0, em: '🌱', name: '街角新摊主', sub: '第一盏灯', need: '开始经营', rw: 0,
+  { id: 0, em: '🌱', name: '巷口初摊主', sub: '第一盏灯', need: '开始经营', rw: 0,
     ok: function () { return true; } },
   { id: 1, em: '🔥', name: '火候学徒', sub: '烟火初成', need: '完美出锅 3 次', rw: 25,
     ok: function (s) { return (s.shared.perfect || 0) >= 3; } },
-  { id: 2, em: '🏮', name: '夜市熟脸', sub: '有人认得你', need: '累计营收 300', rw: 45,
+  { id: 2, em: '🏮', name: '巷陌熟脸', sub: '有人认得你', need: '累计营收 300', rw: 45,
     ok: function (s) { return (s.shared.totalRevenue || 0) >= 300; } },
-  { id: 3, em: '⭐', name: '街坊红人', sub: '回头客多了', need: '口碑 4.2 且 3 位熟客', rw: 70,
+  { id: 3, em: '⭐', name: '街坊知名', sub: '回头客多了', need: '口碑 4.2 且 3 位熟客', rw: 70,
     ok: function (s) { var b = s.shared.bonds || {}; return (s.shared.rep || 0) >= 4.2 && Object.keys(b).filter(function (k) { return b[k] >= 3; }).length >= 3; } },
-  { id: 4, em: '👑', name: '夜市掌柜', sub: '一条街都认识', need: '累计营收 1200 且 第 10 天', rw: 120,
+  { id: 4, em: '👑', name: '城角掌柜', sub: '一条街都认识', need: '累计营收 1200 且 第 10 天', rw: 120,
     ok: function (s) { return (s.shared.totalRevenue || 0) >= 1200 && (s.scene.day || 1) >= 10; } },
   { id: 5, em: '🏆', name: '城角传说', sub: '这条街记住了你', need: '累计营收 3000 且 完美 30 次', rw: 220,
     ok: function (s) { return (s.shared.totalRevenue || 0) >= 3000 && (s.shared.perfect || 0) >= 30; } }
@@ -132,10 +134,10 @@ var REWARD_TIERS = [
 // 每日惊喜：按连续回访天数确定性开启（不是随机付费箱，不对分享设门槛）
 // 每 3 天一轮回：金币补给 → 线索+金币 → 称号碎片感（金币更多）+ 稀有客人口彩
 var SURPRISE_DAYS = [
-  { em: '🎁', name: '街坊塞来的红包', text: '收摊时隔壁摊主塞来一个红包', coin: 18 },
+  { em: '🎁', name: '邻翁赠红封', text: '收摊时隔壁摊主塞来一个红包', coin: 18 },
   { em: '🔮', name: '木匣里的旧物', text: '匣子缝里掉出一片旧纸，还有几枚零钱', coin: 12, clue: 1 },
-  { em: '🌟', name: '熟客的谢礼', text: '常客临走留下一句"明天还来"，压着一张纸币', coin: 30 },
-  { em: '🍢', name: '夜市幸运签', text: '抽到一张幸运签，今晚的烟火气格外旺', coin: 24, rep: 0.05 }
+  { em: '🌟', name: '故人的谢礼', text: '常客临走留下一句"明天还来"，压着一张纸币', coin: 30 },
+  { em: '🍢', name: '夜市福签', text: '抽到一张幸运签，今晚的烟火气格外旺', coin: 24, rep: 0.05 }
 ];
 
 // 虚荣称号：只读展示，满足"被看见"，不设任何付费或强制分享入口
@@ -143,7 +145,7 @@ var VANITY_BADGES = [
   { id: 'tier', em: '👑', name: function (s) { return rewardTier(s).name; }, desc: '当前经营称号' },
   { id: 'combo', em: '⚡', name: function (s) { return '连击纪录 ×' + (s.shared.bestCombo || 0); }, desc: '单晚最高连击', ok: function (s) { return (s.shared.bestCombo || 0) >= 3; } },
   { id: 'profit', em: '💰', name: function (s) { return '单晚净利 ' + Math.round(s.shared.bestProfit || 0); }, desc: '最高单晚净利', ok: function (s) { return (s.shared.bestProfit || 0) > 0; } },
-  { id: 'perfect', em: '🔥', name: function (s) { return '完美出锅 ' + (s.shared.perfect || 0) + ' 次'; }, desc: '火候大师之路', ok: function (s) { return (s.shared.perfect || 0) >= 1; } },
+  { id: 'perfect', em: '🔥', name: function (s) { return '完美出锅 ' + (s.shared.perfect || 0) + ' 次'; }, desc: '火候宗师之路', ok: function (s) { return (s.shared.perfect || 0) >= 1; } },
   { id: 'ach', em: '🏅', name: function (s) { return '成就 ' + achStats(s).done + '/' + achStats(s).total; }, desc: '图鉴收集度', ok: function (s) { return achStats(s).done > 0; } },
   { id: 'ref', em: '🤝', name: function (s) { return '带来 ' + ((s.shared.ref && s.shared.ref.joined) || 0) + ' 位伙伴'; }, desc: '好友推荐', ok: function (s) { return !!((s.shared.ref && s.shared.ref.joined) || 0); } },
   { id: 'streak', em: '📅', name: function (s) { return '连续回访 ' + (s.shared.streak || 1) + ' 天'; }, desc: '陪伴这个函数', ok: function (s) { return (s.shared.streak || 1) >= 2; } }
@@ -151,33 +153,33 @@ var VANITY_BADGES = [
 
 // 小城创业：解锁后每天可收租，形成长线被动收益（游戏币）
 var CITY_SCENES = [
-  { id: 'stall', em: '🛒', name: '夜市分摊', cost: 0, income: 0, need: '起始', ok: function () { return true; } },
-  { id: 'shop', em: '🏪', name: '街边小店', cost: 300, income: 12, need: '累计营收≥300', ok: function (s) { return s.shared.totalRevenue >= 300; } },
-  { id: 'kiosk', em: '🏬', name: '小城连锁档口', cost: 900, income: 35, need: '累计营收≥900', ok: function (s) { return s.shared.totalRevenue >= 900; } }
+  { id: 'stall', em: '🛒', name: '巷口夜摊', cost: 0, income: 0, need: '起始', ok: function () { return true; } },
+  { id: 'shop', em: '🏪', name: '街边小肆', cost: 300, income: 12, need: '累计营收≥300', ok: function (s) { return s.shared.totalRevenue >= 300; } },
+  { id: 'kiosk', em: '🏬', name: '小城连锁铺', cost: 900, income: 35, need: '累计营收≥900', ok: function (s) { return s.shared.totalRevenue >= 900; } }
 ];
 var STALLS = [
-  { name: '街角空位', rent: 20, flow: 8, unlock: 0 },
-  { name: '学校后门', rent: 45, flow: 14, unlock: 200 },
-  { name: '广场入口', rent: 80, flow: 22, unlock: 500 }
+  { name: '巷口初摊', rent: 20, flow: 8, unlock: 0 },
+  { name: '庠序后街', rent: 45, flow: 14, unlock: 200 },
+  { name: '中坊市口', rent: 80, flow: 22, unlock: 500 }
 ];
 
 var TASKS = [
-  { id: 'sold', em: '🍜', title: '卖出 6 份小吃', goal: 6, reward: 20 },
-  { id: 'perfect', em: '🔥', title: '完美出锅 3 次', goal: 3, reward: 30 },
-  { id: 'profit', em: '💰', title: '单晚净赚 80 元', goal: 80, reward: 25 }
+  { id: 'sold', em: '🍜', title: '售出六份烟火', goal: 6, reward: 20 },
+  { id: 'perfect', em: '🔥', title: '火候三成', goal: 3, reward: 30 },
+  { id: 'profit', em: '💰', title: '一夜盈余八十', goal: 80, reward: 25 }
 ];
 
 var REGULARS = [
-  { id: 'laozhang', em: '👴', name: '老张头', lines: ['还是老样子，来份家常的。', '我孙女说你这儿的最好吃。'], reward: '老张头成了你的忠实顾客，客流+1' },
-  { id: 'xiaomei', em: '👩', name: '小美', lines: ['加班到现在，饿死了～', '今天发了工资，要好好犒劳自己！'], reward: '小美把你推荐给了同事，人缘小涨' },
-  { id: 'xiaoming', em: '🧑', name: '明哥', lines: ['辅导班下课，顺路过来。', '给我留一份，老规矩。'], reward: '明哥介绍了学生家长来，回头客增多' },
-  { id: 'ayi', em: '👵', name: '李阿姨', lines: ['小伙子，今天生意咋样？', '天冷了，你也早点收摊。'], reward: '李阿姨天天来唠嗑，把你的摊子当成了第二个家' }
+  { id: 'laozhang', em: '👴', name: '巷尾张伯', lines: ['还是老样子，来份家常的。', '我孙女说你这儿的最好吃。'], reward: '巷尾张伯成了你的忠实顾客，客流+1' },
+  { id: 'xiaomei', em: '👩', name: '灯下阿楣', lines: ['加班到现在，饿死了～', '今天发了工资，要好好犒劳自己！'], reward: '灯下阿楣把你推荐给了同事，人缘小涨' },
+  { id: 'xiaoming', em: '🧑', name: '砚生明哥', lines: ['辅导班下课，顺路过来。', '给我留一份，老规矩。'], reward: '砚生明哥介绍了学生家长来，回头客增多' },
+  { id: 'ayi', em: '👵', name: '邻家李婶', lines: ['小伙子，今天生意咋样？', '天冷了，你也早点收摊。'], reward: '邻家李婶天天来唠嗑，把你的摊子当成了第二个家' }
 ];
 
 var RARE = [
-  { id: 'foodcritic', em: '🌟', name: '神秘美食达人', bonus: 88, text: '一位美食达人悄悄来尝了一口，说要帮你宣传！' },
-  { id: 'nightowl', em: '🎩', name: '深夜的西装客', bonus: 66, text: '一位衣着讲究的客人多付了钱，只说了一句：今晚，谢谢。' },
-  { id: 'oldfriend', em: '🎈', name: '多年未见的老同学', bonus: 50, text: '老同学认出了你，走时坚持要多给一份钱。' }
+  { id: 'foodcritic', em: '🌟', name: '踏巷食评客', bonus: 88, text: '一位食评客悄悄来尝了一口，说要帮你宣传！' },
+  { id: 'nightowl', em: '🎩', name: '夜半锦衣客', bonus: 66, text: '一位衣着讲究的客人多付了钱，只说了一句：今晚，谢谢。' },
+  { id: 'oldfriend', em: '🎈', name: '旧年同窗', bonus: 50, text: '旧年同窗认出了你，走时坚持要多给一份钱。' }
 ];
 
 var MYSTERY_STORY = [
@@ -186,6 +188,25 @@ var MYSTERY_STORY = [
   { need: 15, title: '第二片 · 半张旧照片', text: '照片上是同一条街，只是摊位更旧、灯更暗。背面写着：她每天都在等一个人，后来那人真的来了。' },
   { need: 30, title: '第三片 · 摊主的日记', text: '把生意做好，自然会有人替你把故事讲下去。你接过的从来不只是一个摊子。' },
   { need: 50, title: '匣底 · 未寄出的信', text: '给愿意把这行做下去的人——这条街会记得你。' }
+];
+
+// v9 探秘老巷：三扇门，首次进入即可推开，每扇门永久 +2% 客流
+var PROBE_DOORS = [
+  {
+    id: 'iron', em: '🚪', name: '掉漆铁门', hint: '门后全是潮气和旧报纸味，像很多年没人来过。',
+    reward: '线索 +2 · 启动金 +20 · 永久客流 +2%', clues: 2, coin: 20,
+    story: '门后是一间空铺子，墙上钉着一张1998年的夜市排班表。你把名字默默记在心里。'
+  },
+  {
+    id: 'curtain', em: '🧵', name: '褪色布帘', hint: '帘后有人低声说：还是老味道，没变。',
+    reward: '线索 +1 · 启动金 +15 · 口碑 +0.1', clues: 1, coin: 15, rep: 0.1,
+    story: '帘后坐着一位老人，只说了一句“你终于来了”，转身把一盏小灯留给了你。'
+  },
+  {
+    id: 'wood', em: '🪵', name: '半掩木门', hint: '门缝里漏出一盏暖灯，照着半张旧照片。',
+    reward: '线索 +1 · 启动金 +10 · 永久客流 +2%', clues: 1, coin: 10,
+    story: '照片背面写着：把这行做下去，街会替你记得。你忽然懂了这只木匣的来历。'
+  }
 ];
 
 var STREET_SHIFTS = [
@@ -236,7 +257,7 @@ function ensureDayState(save) {
   if (!save.shared.bonds || typeof save.shared.bonds !== 'object' || Array.isArray(save.shared.bonds)) save.shared.bonds = {};
   if (!save.shared.rareMet || !Array.isArray(save.shared.rareMet)) save.shared.rareMet = [];
   if (!save.shared.taskProgress || typeof save.shared.taskProgress !== 'object' || Array.isArray(save.shared.taskProgress)) save.shared.taskProgress = {};
-  ['partnerLog', 'listClaimed', 'partners', 'rareMet', 'ownedSkins', 'achClaimed', 'goodsFound', 'history'].forEach(function (k) {
+  ['partnerLog', 'listClaimed', 'partners', 'rareMet', 'ownedSkins', 'achClaimed', 'goodsFound', 'history', 'probeDone'].forEach(function (k) {
     if (!Array.isArray(save.shared[k])) save.shared[k] = [];
   });
   if ((save.shared.ownedSkins || []).indexOf('default') < 0) save.shared.ownedSkins.push('default');
@@ -267,7 +288,7 @@ function loadSave() {
       d.shared[k] = [];
     }
   }
-  ['coins', 'rep', 'totalRevenue', 'totalCustomers', 'perfect', 'clues', 'chapter', 'streak'].forEach(function (key) {
+  ['coins', 'rep', 'totalRevenue', 'totalCustomers', 'perfect', 'clues', 'chapter', 'streak', 'runStreak'].forEach(function (key) {
     var n = Number(d.shared[key]);
     if (!isFinite(n)) n = DEF_SHARED[key];
     d.shared[key] = n;
@@ -332,7 +353,7 @@ function loadSave() {
   ['good', 'bad', 'gov'].forEach(function (k) {
     d.shared.kindBalance[k] = Math.max(0, Number(d.shared.kindBalance[k]) || 0);
   });
-  d.shared.saveVersion = 8;
+  d.shared.saveVersion = 9;
   ensureDayState(d);
   return d;
 }
@@ -386,6 +407,22 @@ function mysteryStage(save) {
   var st = 0;
   for (var i = 0; i < MYSTERY_STORY.length; i++) if ((save.shared.clues || 0) >= MYSTERY_STORY[i].need) st = i;
   return st;
+}
+// v9 探秘：每扇门只能推开一次，奖励即时到账，永久客流由 flowModifier 统一结算
+function openProbeDoor(save, id) {
+  var def = null;
+  for (var i = 0; i < PROBE_DOORS.length; i++) if (PROBE_DOORS[i].id === id) def = PROBE_DOORS[i];
+  if (!def) return { ok: false, msg: '没找到这扇门' };
+  if (!Array.isArray(save.shared.probeDone)) save.shared.probeDone = [];
+  if (save.shared.probeDone.indexOf(id) >= 0) return { ok: false, msg: '这扇门你已经推开过了' };
+  save.shared.probeDone.push(id);
+  var clueGain = def.clues || 1;
+  addClue(save, clueGain);
+  var coin = def.coin || 0;
+  if (coin) save.shared.coins += coin;
+  if (def.rep) applyRep(save, def.rep);
+  saveSave(save);
+  return { ok: true, def: def, clues: clueGain, coin: coin, rep: def.rep || 0 };
 }
 function updateTask(save, id, value) {
   ensureDayState(save);
@@ -572,6 +609,8 @@ function settleDay(save, stall, stats) {
   var profit = Math.round((gross - rent - foodCost - fixedCost + tips + errandCoin) * (1 + env));
   stats.played = true;
   stats.fixedCost = fixedCost; stats.environment = env; stats.envDelta = envDelta;
+  // v9：连续盈利链，断一次清零；满 3 晚在 flowModifier 中兑现黄金夜客流
+  save.shared.runStreak = profit > 0 ? ((Number(save.shared.runStreak) || 0) + 1) : 0;
   // 每日人性事件（正负强制对冲）并结算其影响
   var humanEvents = rollHumanEvents(save);
   var humanImpact = applyHumanEvents(save, humanEvents, stats);
@@ -604,7 +643,8 @@ function settleDay(save, stall, stats) {
   }
 
   var mysteryBefore = mysteryStage(save);
-  if (profit > 0 && save.shared.clueDay !== todayKey()) {
+  // v9：首夜无论盈亏必给线索，让探秘在第一晚就兑现，而不是等几天
+  if (save.shared.clueDay !== todayKey() && (profit > 0 || save.scene.day === 1)) {
     save.shared.clueDay = todayKey();
     addClue(save, 1);
   }
@@ -628,6 +668,7 @@ function settleDay(save, stall, stats) {
     profit: profit, partnerNotes: partnerNotes, life: life, taskReward: taskReward,
     repBefore: repBefore, repDelta: round1(save.shared.rep - repBefore), debtPaid: debtPaid,
     mysteryStage: mysteryStage(save), mysteryUnlocked: mysteryStage(save) > mysteryBefore,
+    runStreak: save.shared.runStreak || 0,
     sold: stats.sold || 0, perfect: stats.perfect || 0, lost: stats.lost || 0,
     fixedCost: fixedCost, environment: env, envDelta: envDelta,
     humanEvents: humanEvents, growth: growthAfter, buffs: buffs,
@@ -895,6 +936,9 @@ function flowModifier(save) {
   if (imbalance > 20) m -= Math.min(0.05, (imbalance - 20) * 0.001);
   var fatigue = Math.max(0, (sh.fatigueDays || 0) - 2), loss = Math.max(0, (sh.lossDays || 0) - 1);
   m -= Math.min(0.06, fatigue * 0.01 + loss * 0.01);
+  // v9：探秘每扇门永久 +2% 客流；连续盈利满 3 晚进入黄金夜 +5%
+  m += Math.min(0.06, (sh.probeDone || []).length * 0.02);
+  if ((sh.runStreak || 0) >= 3) m += 0.05;
   return Math.max(0.8, Math.min(1.2, m));
 }
 // 火候完美区容差：手艺越高判定越宽（最多各 +10 个百分点）
@@ -1000,8 +1044,14 @@ function buildReview(save, res, stats) {
   if ((stats && stats.sold || 0) < 3) short.push('客流不足：经营形式单一，需拓宽服务维度、创新引流模式');
   if (!short.length) short.push('无明显短板：保持节奏，持续复盘迭代');
   var g = growthSnapshot(save);
+  // v10.5 强冲突结局标签（可截图传播，不做分享奖励）
+  var verdict = profit >= 150 ? '🔥 一夜暴富 · 这条街今天归你'
+    : profit >= 60 ? '🌟 小赚一笔 · 烟火气里有奔头'
+    : profit > 0 ? '🌙 稳稳回本 · 平凡的一夜也闪光'
+    : profit > -40 ? '💧 差一点点 · 明晚再战'
+    : '🌧 一夜蒸发 · 但你还没认输';
   return {
-    title: title, summary: summary, short: short,
+    title: title, summary: summary, verdict: verdict, short: short,
     rows: [
       { k: '当日经营营收', v: '¥' + Math.round(res.gross || 0) },
       { k: '创业运营总成本', v: '¥' + Math.round((res.rent || 0) + (res.foodCost || 0) + (res.fixedCost || 6)) },
@@ -1244,6 +1294,7 @@ module.exports = {
   addStock: addStock, stockQty: stockQty, consumeStock: consumeStock, expireStock: expireStock,
   TASKS: TASKS, ensureDayState: ensureDayState, updateTask: updateTask, taskProgress: taskProgress, tasksAllDone: tasksAllDone, claimTasks: claimTasks,
   REGULARS: REGULARS, RARE: RARE, addBond: addBond, MYSTERY_STORY: MYSTERY_STORY, mysteryStage: mysteryStage,
+  PROBE_DOORS: PROBE_DOORS, openProbeDoor: openProbeDoor,
   STREET_SHIFTS: STREET_SHIFTS, ERRANDS: ERRANDS, rollStreetShift: rollStreetShift, startErrand: startErrand, doErrand: doErrand,
   PARTNER_TIERS: PARTNER_TIERS, activePartners: activePartners, partnerUnlocked: partnerUnlocked, takePartner: takePartner, settlePartners: settlePartners,
   LIFE_LIST: LIFE_LIST, lifeDone: lifeDone, claimLife: claimLife, applyRep: applyRep, addClue: addClue,

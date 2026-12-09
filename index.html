@@ -570,10 +570,10 @@
       <div class="card" style="margin-bottom:12px">
         <h2>🎚️ 创业节奏 · 四种真实活法 · 10个案例会发生</h2>
         <div id="modeGrid" style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px">
-          <button class="btn mode-btn" data-mode="novice" style="font-size:12px;padding:10px 4px">🌱 新手试炼<br><small>创业起步</small></button>
-          <button class="btn mode-btn" data-mode="formal" style="font-size:12px;padding:10px 4px">🔥 正式经营<br><small>深耕实干</small></button>
-          <button class="btn mode-btn" data-mode="extreme" style="font-size:12px;padding:10px 4px">⚡ 极限挑战<br><small>破局创新</small></button>
-          <button class="btn mode-btn" data-mode="archive" style="font-size:12px;padding:10px 4px">📖 成长档案<br><small>创业图鉴</small></button>
+          <button class="btn mode-btn" data-mode="novice" style="font-size:12px;padding:10px 4px">🌱 初入市井<br><small>启摊试炼</small></button>
+          <button class="btn mode-btn" data-mode="formal" style="font-size:12px;padding:10px 4px">🔥 正经营生<br><small>深耕实干</small></button>
+          <button class="btn mode-btn" data-mode="extreme" style="font-size:12px;padding:10px 4px">⚡ 破局争锋<br><small>逆风拓局</small></button>
+          <button class="btn mode-btn" data-mode="archive" style="font-size:12px;padding:10px 4px">📖 行商年鉴<br><small>创业图鉴</small></button>
         </div>
         <div class="sub" id="modeNote" style="margin-top:8px;font-size:10px;line-height:1.6"></div>
         <div id="archiveBox" style="display:none;margin-top:8px"></div>
@@ -1196,22 +1196,22 @@
 
   /* ---------- 钩子系统：常客羁绊 / 章节 / 稀有客人 ---------- */
   var REGULARS=[
-    {id:"laozhang",em:"👴",name:"老张头",lines:["还是老样子，来份家常的。","我孙女说你这儿的最好吃。","今天多给你带了个自己种的瓜。"],reward:"老张头成了你的忠实顾客，每晚必来，客流+1",style:{skin:"#e6b98c",hair:"#d8d2c8",hairStyle:"short",shirt:"#4a7a6a",pants:"#3a3a3a",acc:""}},
-    {id:"xiaomei",em:"👩‍🎓",name:"小美",lines:["加班到现在，饿死了～","今天发了工资，要好好犒劳自己！","下周我可能就调走了，会想你的。"],reward:"小美把你推荐给了同事，人缘小涨",style:{skin:"#f7d2ab",hair:"#241a12",hairStyle:"long",shirt:"#ef6f9c",pants:"#3b3b52",acc:"bag"}},
-    {id:"xiaoming",em:"🧑‍🏫",name:"明哥",lines:["辅导班下课，顺路过来。","给我留一份，老规矩。","你家东西实在，我信得过。"],reward:"明哥介绍了学生家长来，回头客增多",style:{skin:"#f2c39a",hair:"#241a12",hairStyle:"short",shirt:"#5a7ec2",pants:"#2c4a3a",acc:"cap"}},
-    {id:"ayi",em:"👵",name:"李阿姨",lines:["小伙子，今天生意咋样？","我家那口子就爱吃你这口。","天冷了，你也早点收摊。"],reward:"李阿姨天天来唠嗑，把你的摊子当成了第二个家",style:{skin:"#eab38a",hair:"#c9c3b8",hairStyle:"bun",shirt:"#c861a6",pants:"#4a3a5e",acc:"skirt"}}
+    {id:"laozhang",em:"👴",name:"巷尾张伯",lines:["还是老样子，来份家常的。","我孙女说你这儿的最好吃。","今天多给你带了个自己种的瓜。"],reward:"巷尾张伯成了你的忠实顾客，每晚必来，客流+1",style:{skin:"#e6b98c",hair:"#d8d2c8",hairStyle:"short",shirt:"#4a7a6a",pants:"#3a3a3a",acc:""}},
+    {id:"xiaomei",em:"👩‍🎓",name:"灯下阿楣",lines:["加班到现在，饿死了～","今天发了工资，要好好犒劳自己！","下周我可能就调走了，会想你的。"],reward:"灯下阿楣把你推荐给了同事，人缘小涨",style:{skin:"#f7d2ab",hair:"#241a12",hairStyle:"long",shirt:"#ef6f9c",pants:"#3b3b52",acc:"bag"}},
+    {id:"xiaoming",em:"🧑‍🏫",name:"砚生明哥",lines:["辅导班下课，顺路过来。","给我留一份，老规矩。","你家东西实在，我信得过。"],reward:"砚生明哥介绍了学生家长来，回头客增多",style:{skin:"#f2c39a",hair:"#241a12",hairStyle:"short",shirt:"#5a7ec2",pants:"#2c4a3a",acc:"cap"}},
+    {id:"ayi",em:"👵",name:"邻家李婶",lines:["小伙子，今天生意咋样？","我家那口子就爱吃你这口。","天冷了，你也早点收摊。"],reward:"邻家李婶天天来唠嗑，把你的摊子当成了第二个家",style:{skin:"#eab38a",hair:"#c9c3b8",hairStyle:"bun",shirt:"#c861a6",pants:"#4a3a5e",acc:"skirt"}}
   ];
   var RARE=[
-    {id:"foodcritic",em:"🌟",name:"神秘美食达人",bonus:88,text:"一位美食达人悄悄来尝了一口，当场加了你的微信，说要帮你宣传！"},
-    {id:"nightowl",em:"🎩",name:"深夜的西装客",bonus:66,text:"一位衣着讲究的客人多付了钱，只说了一句：'今晚，谢谢。'"},
-    {id:"oldfriend",em:"🎈",name:"多年未见的老同学",bonus:50,text:"老同学认出了你，聊了很久，走时坚持要多给一份钱。"}
+    {id:"foodcritic",em:"🌟",name:"踏巷食评客",bonus:88,text:"一位食评客悄悄来尝了一口，当场加了你的微信，说要帮你宣传！"},
+    {id:"nightowl",em:"🎩",name:"夜半锦衣客",bonus:66,text:"一位衣着讲究的客人多付了钱，只说了一句：'今晚，谢谢。'"},
+    {id:"oldfriend",em:"🎈",name:"旧年同窗",bonus:50,text:"旧年同窗认出了你，聊了很久，走时坚持要多给一份钱。"}
   ];
   var CHAPTERS=[
-    {n:1,title:"第一章 · 支起摊子",goal:1,tip:"从一张小桌开始，把日子过起来。"},
-    {n:2,title:"第二章 · 熟客盈门",goal:3,tip:"留住老客人，生意才有根。"},
-    {n:3,title:"第三章 · 小有名气",goal:6,tip:"街坊开始认得你的摊位了。"},
-    {n:4,title:"第四章 · 夜市红人",goal:10,tip:"有人专程绕路来买你的东西。"},
-    {n:5,title:"第五章 · 这道街的传奇",goal:15,tip:"你的摊子，成了这条街的一部分。"}
+    {n:1,title:"第一章 · 巷口启摊",goal:1,tip:"从一张小桌开始，把日子过起来。"},
+    {n:2,title:"第二章 · 故人盈摊",goal:3,tip:"留住老客人，生意才有根。"},
+    {n:3,title:"第三章 · 巷陌知名",goal:6,tip:"街坊开始认得你的摊位了。"},
+    {n:4,title:"第四章 · 满城争识",goal:10,tip:"有人专程绕路来买你的东西。"},
+    {n:5,title:"第五章 · 城角传奇",goal:15,tip:"你的摊子，成了这条街的一部分。"}
   ];
   function chapterOf(day){var c=CHAPTERS[0];for(var i=0;i<CHAPTERS.length;i++)if(day>=CHAPTERS[i].goal)c=CHAPTERS[i];return c}
   function nextChapter(day){for(var i=0;i<CHAPTERS.length;i++)if(day<CHAPTERS[i].goal)return CHAPTERS[i];return null}
@@ -1670,45 +1670,45 @@
 
   /* ---------- 数据 ---------- */
   var FOODS={
-    jianbing:{name:"煎饼果子",em:"🥞",cost:6,price:14},
-    kaolengmian:{name:"烤冷面",em:"🍜",cost:7,price:16},
-    zhachuan:{name:"炸串",em:"🍢",cost:8,price:19},
-    naicha:{name:"手打柠檬茶",em:"🥤",cost:5,price:13},
-    malatang:{name:"麻辣烫",em:"🍲",cost:11,price:26},
-    shaobing:{name:"烤炉饼",em:"🫓",cost:4,price:11},
-    tanghulu:{name:"冰糖葫芦",em:"🍡",cost:6,price:15},
-    kaochang:{name:"烤肠",em:"🌭",cost:5,price:12},
-    xiaolongbao:{name:"小笼包",em:"🥟",cost:9,price:22},
-    bingjiuling:{name:"冰镇酸梅汤",em:"🧃",cost:4,price:12},
-    tiantianquan:{name:"甜甜圈",em:"🍩",cost:7,price:17},
-    kaoyu:{name:"烤鱿鱼",em:"🦑",cost:12,price:30}
+    jianbing:{name:"津门古法煎饼",em:"🥞",cost:6,price:14},
+    kaolengmian:{name:"巷口炙冷面",em:"🍜",cost:7,price:16},
+    zhachuan:{name:"炭火炸串",em:"🍢",cost:8,price:19},
+    naicha:{name:"新式柠香茶",em:"🥤",cost:5,price:13},
+    malatang:{name:"蜀味麻辣烫",em:"🍲",cost:11,price:26},
+    shaobing:{name:"古法烤炉饼",em:"🫓",cost:4,price:11},
+    tanghulu:{name:"老巷冰糖葫芦",em:"🍡",cost:6,price:15},
+    kaochang:{name:"炙香烤肠",em:"🌭",cost:5,price:12},
+    xiaolongbao:{name:"江南小笼包",em:"🥟",cost:9,price:22},
+    bingjiuling:{name:"冰镇乌梅汤",em:"🧃",cost:4,price:12},
+    tiantianquan:{name:"糖霜甜甜圈",em:"🍩",cost:7,price:17},
+    kaoyu:{name:"炭烤鱿鱼",em:"🦑",cost:12,price:30}
   };
   var FOOD_ORDER=["jianbing","kaolengmian","shaobing","naicha","zhachuan","kaochang","tanghulu","bingjiuling","malatang","xiaolongbao","tiantianquan","kaoyu"];
   // 夜市食材保鲜天数：生鲜短保，面饼/糖葫芦/甜甜圈可多放一天
   var FOOD_SHELF={jianbing:1,kaolengmian:1,shaobing:2,naicha:1,zhachuan:1,kaochang:1,tanghulu:2,bingjiuling:1,malatang:1,xiaolongbao:1,tiantianquan:2,kaoyu:1};
   var STALLS=[
-    {id:"corner",name:"街角空位",em:"🛒",rent:20,traffic:8,desc:"租金便宜，试试水",unlock:0},
-    {id:"school",name:"学校后门",em:"🎒",rent:45,traffic:14,desc:"学生多，晚高峰爆满",unlock:60},
-    {id:"square",name:"广场入口",em:"🏙️",rent:80,traffic:22,desc:"黄金地段，客流大",unlock:200},
-    {id:"temple",name:"庙会摊位",em:"🏮",rent:120,traffic:32,desc:"节日限定，日进斗金",unlock:500}
+    {id:"corner",name:"巷口初摊",em:"🛒",rent:20,traffic:8,desc:"租金便宜，试试水",unlock:0},
+    {id:"school",name:"庠序后街",em:"🎒",rent:45,traffic:14,desc:"学生多，晚高峰爆满",unlock:60},
+    {id:"square",name:"中坊市口",em:"🏙️",rent:80,traffic:22,desc:"黄金地段，客流大",unlock:200},
+    {id:"temple",name:"城隍庙会",em:"🏮",rent:120,traffic:32,desc:"节日限定，日进斗金",unlock:500}
   ];
   var SKINS=[
-    {id:"default",name:"朴素小摊",em:"🛒",price:0,desc:"一切从简"},
-    {id:"neon",name:"霓虹灯摊",em:"🌈",price:30,desc:"年轻人的打卡地"},
-    {id:"retro",name:"复古木摊",em:"🪵",price:60,desc:"满满的烟火气"},
-    {id:"pink",name:"少女粉摊",em:"🎀",price:100,desc:"拍照超出片"},
-    {id:"star",name:"星空主题",em:"✨",price:180,desc:"夜市最靓的仔"}
+    {id:"default",name:"素木旧摊",em:"🛒",price:0,desc:"一切从简"},
+    {id:"neon",name:"霓虹夜肆",em:"🌈",price:30,desc:"年轻人的打卡地"},
+    {id:"retro",name:"旧巷木铺",em:"🪵",price:60,desc:"满满的烟火气"},
+    {id:"pink",name:"桃夭粉肆",em:"🎀",price:100,desc:"拍照超出片"},
+    {id:"star",name:"星河夜市",em:"✨",price:180,desc:"夜市最靓的仔"}
   ];
   var VIP={price:88,desc:"免广告·离线收益翻倍·专属金色招牌·每日资源礼包"};
   var ACHV=[
-    {id:"first",em:"🌱",name:"第一步",desc:"完成第一次摆摊"},
-    {id:"perfect10",em:"🔥",name:"火候大师",desc:"累计完美出锅10次"},
-    {id:"earn500",em:"💰",name:"小有积蓄",desc:"累计营收达到500元"},
-    {id:"day7",em:"📅",name:"坚持一周",desc:"连续摆摊7天"},
-    {id:"allfood",em:"🍜",name:"夜市大厨",desc:"解锁全部12种小吃"},
-    {id:"viral",em:"📸",name:"网红摊位",desc:"触发一次网红探店"},
+    {id:"first",em:"🌱",name:"初摊启市",desc:"完成第一次摆摊"},
+    {id:"perfect10",em:"🔥",name:"火候宗师",desc:"累计完美出锅10次"},
+    {id:"earn500",em:"💰",name:"仓廪初实",desc:"累计营收达到500元"},
+    {id:"day7",em:"📅",name:"七日不辍",desc:"连续摆摊7天"},
+    {id:"allfood",em:"🍜",name:"百味掌勺",desc:"解锁全部12种小吃"},
+    {id:"viral",em:"📸",name:"一巷闻名",desc:"触发一次网红探店"},
     {id:"rep5",em:"⭐",name:"五星口碑",desc:"口碑达到5.0"},
-    {id:"vip",em:"👑",name:"尊贵会员",desc:"开通一次会员"}
+    {id:"vip",em:"👑",name:"金帖会员",desc:"开通一次会员"}
   ];
   // 周边街景：广告与邻摊会真实影响本场客流，不只是背景装饰
   var STREET_SCENES={
@@ -2111,9 +2111,9 @@
 
   /* ---------- 每日任务 ---------- */
   var TASKS=[
-    {id:"sold",em:"🍜",title:"卖出 6 份小吃",goal:6,reward:20},
-    {id:"perfect",em:"🔥",title:"完美出锅 3 次",goal:3,reward:30},
-    {id:"profit",em:"💰",title:"单晚净赚 80 元",goal:80,reward:25}
+    {id:"sold",em:"🍜",title:"售出六份烟火",goal:6,reward:20},
+    {id:"perfect",em:"🔥",title:"火候三成",goal:3,reward:30},
+    {id:"profit",em:"💰",title:"一夜盈余八十",goal:80,reward:25}
   ];
   function ensureTasks(){
     if(S.taskDay!==today()){S.taskDay=today();S.taskProgress={};S.taskClaimed=false;save()}
@@ -2308,6 +2308,11 @@
         var g=hGrowth(),emo=hEmotion(),lv=S.lifeView||{},kb=S.kindBalance||{};
         var html="<div class='sub' style='line-height:1.8'>隐性成长（永不清零）：经验 "+g.experience+" · 手艺 "+g.craft+" · 共情 "+g.empathy+" · 抗压 "+g.resilience+" · 格局 "+g.perspective+" · 合计 <b style='color:var(--gold)'>"+g.total+"</b><br>当前心境："+emo.em+" "+emo.name+" · 累计复盘 "+(S.reviewDays||0)+" 天<br>今日状态："+((S.buffs||[]).join("、")||"无")+"</div>";
         html+="<div class='sub' style='margin-top:8px;line-height:1.8'><b>人间阅历系统</b><br>真实经营 "+(lv.days||0)+" 天 · 经历人间事件 "+(lv.events||0)+" 件（善意 "+(lv.good||0)+" / 委屈 "+(lv.bad||0)+" / 环境 "+(lv.gov||0)+"）· 熟客故事 "+(lv.stories||0)+" 段<br>善恶平衡生态：善意 "+(kb.good||0)+" · 现实 "+(kb.bad||0)+" · 治理 "+(kb.gov||0)+"</div>";
+        var roleName=(OPENING_ROLES.filter(function(r){return r.id===PLAT.shared.identity})[0]||OPENING_ROLES[0]).name;
+        var stallName=(STALLS.filter(function(st){return st.id===selStall})[0]||STALLS[0]).name;
+        var foodName=(FOODS[selFood]||FOODS.jianbing).name;
+        var bondCount=Object.keys(PLAT.shared.bonds||{}).filter(function(k){return (PLAT.shared.bonds[k]||0)>0}).length;
+        html+="<div class='sub' style='margin-top:8px;line-height:1.8'><b>经营脉络 · 层层相扣</b><br>"+roleName+" → "+stallName+" → "+foodName+" → 熟客 "+bondCount+" 位 → 成长 "+g.total+" → "+chapterOf(S.day||1).title+"<br>人择其位，位聚其客，客成其名；每一夜的选择，都会沉淀成下一夜的底气。</div>";
         html+="<div class='sub' style='margin-top:8px;line-height:1.8'><b>熟客故事 · 创业图鉴</b><br>";
         REGULAR_STORIES.forEach(function(s,i){html+=(i+1)+". "+s.em+" "+s.name+"："+s.story+"（"+s.buff+"）<br>"});
         html+="</div>";
@@ -2321,7 +2326,7 @@
       if(m==="archive"){
         // CY3：档案是只读查看态，不改变经营节奏；用独立标记控制展开，避免 mode 被污染成 sec=0 的档案态
         PLAT.shared.archiveOpen=!PLAT.shared.archiveOpen;save();SFX.play('click');renderModeUI();
-        toast(PLAT.shared.archiveOpen?"📖 成长档案已展开，再点一次收起":"📖 成长档案已收起");return;
+        toast(PLAT.shared.archiveOpen?"📖 行商年鉴已展开，再点一次收起":"📖 行商年鉴已收起");return;
       }
       PLAT.shared.archiveOpen=false;
       S.mode=m;save();SFX.play('click');renderModeUI();
@@ -2754,34 +2759,34 @@
 
   /* ---------- 人间纪实版 v7：真实不确定性 + 隐性成长 + 复盘 ---------- */
   var HUMAN_EVENTS=[
-    {id:"a_change",kind:"good",em:"💰",title:"顾客多给钱",story:"深夜收摊前，顾客看你疲惫，笑着多留了钱：『不用找了，早点休息。』",review:"总有人看见你的熬夜与坚守；平凡善意，是人间烟火里最暖的光。",coin:6,emotion:15,empathy:6,rep:0.02},
-    {id:"a_defend",kind:"good",em:"🤝",title:"熟客解围",story:"遇到无端挑剔，老熟客替你说了几句公道话。",review:"真诚待人终得人心，善意互换是小微经营最稳的长期格局。",emotion:12,empathy:5,rep:0.03},
-    {id:"a_cheer",kind:"good",em:"💬",title:"路人鼓励",story:"冷清的摊位前，有人停下说『加油，慢慢来，谁都有难的时候。』",review:"普通人照亮普通人，是城市最温柔的力量；一句鼓励，足以撑过一个夜晚。",emotion:12,resilience:5},
-    {id:"a_neighbor",kind:"good",em:"🍢",title:"同行互助",story:"隔壁摊主提醒你天气，还借来一把备用伞。",review:"摒弃内卷内耗，抱团共生、良性竞争，才是基层创业者真正的成熟。",emotion:8,empathy:4},
-    {id:"a_student",kind:"good",em:"🎒",title:"学生包容",story:"轻微瑕疵被学生温柔包容，还耐心等你出锅。",review:"青春纯粹、人间温柔；被理解的那一刻，疲惫也会变轻。",emotion:8,rep:0.02},
-    {id:"b_picky",kind:"bad",em:"😤",title:"无端挑剔",story:"菜品没问题，却有人刻意找茬压价，把你忙到手忙脚乱。",review:"经营无法取悦所有人；接纳参差、守住品质，是创业者修炼格局的必修课。",emotion:-8,coin:-4,empathy:2,resilience:5,rep:-0.02},
-    {id:"b_pricewar",kind:"bad",em:"🏷️",title:"同行恶意竞争",story:"隔壁恶意压价抢客，还传出几句难听的话，人流被分走一批。",review:"低端竞争拼价格，高阶经营拼品质、拼创新、拼口碑；委屈之后仍要走正路。",emotion:-6,flow:-0.12,resilience:6},
-    {id:"b_weather",kind:"bad",em:"🌧️",title:"突发天气亏损",story:"一场急雨说来就来，备好的食材没能卖完。",review:"市场无常、风险永存；精细化预判、柔性备货，是普通人抗风险的真本事。",emotion:-12,coin:-12,resilience:8},
-    {id:"b_taster",kind:"bad",em:"🍡",title:"路人白嫖",story:"有人尝了几串，笑着摆手走开，只留下空空的签子。",review:"小有得失，方成格局；不计微利之失，才看得见长久之路。",emotion:-4,coin:-3,empathy:2},
-    {id:"b_fatigue",kind:"bad",em:"😵",title:"深夜疲惫失误",story:"太累了，火候差了那么一点，一份出品重做。",review:"奋斗不是硬扛；张弛有度、自我调节，才是长期创业的真智慧。",emotion:-6,coin:-5,resilience:5},
-    {id:"c_check",kind:"gov",em:"📋",title:"文明合规巡查",story:"摊位整洁、证照齐全，巡查给了肯定。",review:"合规是底线，也是小微经营最稳的底气。",emotion:4,rep:0.03},
-    {id:"c_limit",kind:"gov",em:"🚧",title:"路段临时限流",story:"路段临时管控，今晚客流少了一些。",review:"顺势而为、灵活调整，是基层业态的生存智慧。",emotion:-3,flow:-0.1,resilience:4},
-    {id:"c_opt",kind:"gov",em:"✨",title:"夜市秩序优化",story:"摊位规划更合理，长期客流更稳了。",review:"环境变好，踏实经营的人终会被看见。",emotion:5,flow:0.06}
+    {id:"a_change",kind:"good",em:"💰",title:"夜半赠金",story:"深夜收摊前，顾客看你疲惫，笑着多留了钱：『不用找了，早点休息。』",review:"总有人看见你的熬夜与坚守；平凡善意，是人间烟火里最暖的光。",coin:6,emotion:15,empathy:6,rep:0.02},
+    {id:"a_defend",kind:"good",em:"🤝",title:"故人解围",story:"遇到无端挑剔，老熟客替你说了几句公道话。",review:"真诚待人终得人心，善意互换是小微经营最稳的长期格局。",emotion:12,empathy:5,rep:0.03},
+    {id:"a_cheer",kind:"good",em:"💬",title:"街坊暖语",story:"冷清的摊位前，有人停下说『加油，慢慢来，谁都有难的时候。』",review:"普通人照亮普通人，是城市最温柔的力量；一句鼓励，足以撑过一个夜晚。",emotion:12,resilience:5},
+    {id:"a_neighbor",kind:"good",em:"🍢",title:"邻摊相扶",story:"隔壁摊主提醒你天气，还借来一把备用伞。",review:"摒弃内卷内耗，抱团共生、良性竞争，才是基层创业者真正的成熟。",emotion:8,empathy:4},
+    {id:"a_student",kind:"good",em:"🎒",title:"庠序温情",story:"轻微瑕疵被学生温柔包容，还耐心等你出锅。",review:"青春纯粹、人间温柔；被理解的那一刻，疲惫也会变轻。",emotion:8,rep:0.02},
+    {id:"b_picky",kind:"bad",em:"😤",title:"无端苛责",story:"菜品没问题，却有人刻意找茬压价，把你忙到手忙脚乱。",review:"经营无法取悦所有人；接纳参差、守住品质，是创业者修炼格局的必修课。",emotion:-8,coin:-4,empathy:2,resilience:5,rep:-0.02},
+    {id:"b_pricewar",kind:"bad",em:"🏷️",title:"同行压价",story:"隔壁恶意压价抢客，还传出几句难听的话，人流被分走一批。",review:"低端竞争拼价格，高阶经营拼品质、拼创新、拼口碑；委屈之后仍要走正路。",emotion:-6,flow:-0.12,resilience:6},
+    {id:"b_weather",kind:"bad",em:"🌧️",title:"骤雨折本",story:"一场急雨说来就来，备好的食材没能卖完。",review:"市场无常、风险永存；精细化预判、柔性备货，是普通人抗风险的真本事。",emotion:-12,coin:-12,resilience:8},
+    {id:"b_taster",kind:"bad",em:"🍡",title:"试味不留",story:"有人尝了几串，笑着摆手走开，只留下空空的签子。",review:"小有得失，方成格局；不计微利之失，才看得见长久之路。",emotion:-4,coin:-3,empathy:2},
+    {id:"b_fatigue",kind:"bad",em:"😵",title:"夜深失手",story:"太累了，火候差了那么一点，一份出品重做。",review:"奋斗不是硬扛；张弛有度、自我调节，才是长期创业的真智慧。",emotion:-6,coin:-5,resilience:5},
+    {id:"c_check",kind:"gov",em:"📋",title:"巡市验信",story:"摊位整洁、证照齐全，巡查给了肯定。",review:"合规是底线，也是小微经营最稳的底气。",emotion:4,rep:0.03},
+    {id:"c_limit",kind:"gov",em:"🚧",title:"街口限流",story:"路段临时管控，今晚客流少了一些。",review:"顺势而为、灵活调整，是基层业态的生存智慧。",emotion:-3,flow:-0.1,resilience:4},
+    {id:"c_opt",kind:"gov",em:"✨",title:"坊市整饬",story:"摊位规划更合理，长期客流更稳了。",review:"环境变好，踏实经营的人终会被看见。",emotion:5,flow:0.06}
   ];
   var REGULAR_STORIES=[
-    {em:"🌃",name:"夜班奋斗青年",story:"你守人间烟火，我守城市灯火，平凡坚守皆是不凡奋斗。",buff:"经营心态加成"},
-    {em:"🧭",name:"资深创业摊主",story:"摆摊不是将就糊口，是微型创业。不固化思维、持续微调迭代，方能长久。",buff:"降低失误·提升预判"},
-    {em:"🛠️",name:"基层服务工作者",story:"诚信、踏实、用心，是小微创业者最朴素的担当。",buff:"口碑长期稳步提升"},
-    {em:"📚",name:"青年创业大学生",story:"创业不靠天赋，靠复盘、靠坚持、靠日日迭代。",buff:"解锁新思路·小幅引流"},
-    {em:"🔪",name:"市井手艺人",story:"小摊位亦有大格局，品质立身、细节立根。",buff:"出品品质大幅提升"},
-    {em:"👷",name:"奔波一线劳动者",story:"所有盈利都是日复一日精进的结果。",buff:"稳定客流·降低突发亏损"},
-    {em:"📷",name:"城市纪实记录者",story:"记录你的低谷、你的坚持、你的复盘革新——普通人的奋斗，最动人。",buff:"触发善意事件·人气上涨"}
+    {em:"🌃",name:"守灯夜行人",story:"你守人间烟火，我守城市灯火，平凡坚守皆是不凡奋斗。",buff:"经营心态加成"},
+    {em:"🧭",name:"行商老手",story:"摆摊不是将就糊口，是微型创业。不固化思维、持续微调迭代，方能长久。",buff:"降低失误·提升预判"},
+    {em:"🛠️",name:"市井匠人",story:"诚信、踏实、用心，是小微创业者最朴素的担当。",buff:"口碑长期稳步提升"},
+    {em:"📚",name:"庠序后生",story:"创业不靠天赋，靠复盘、靠坚持、靠日日迭代。",buff:"解锁新思路·小幅引流"},
+    {em:"🔪",name:"烟火守艺人",story:"小摊位亦有大格局，品质立身、细节立根。",buff:"出品品质大幅提升"},
+    {em:"👷",name:"街巷奔忙人",story:"所有盈利都是日复一日精进的结果。",buff:"稳定客流·降低突发亏损"},
+    {em:"📷",name:"城巷拾光者",story:"记录你的低谷、你的坚持、你的复盘革新——普通人的奋斗，最动人。",buff:"触发善意事件·人气上涨"}
   ];
   var GAME_MODES=[
-    {id:"novice",em:"🌱",name:"新手试炼",sub:"创业起步",sec:75,note:"时间更宽裕，先学会摆摊"},
-    {id:"formal",em:"🔥",name:"正式经营",sub:"深耕实干",sec:60,note:"标准节奏，拼复盘与品质"},
-    {id:"extreme",em:"⚡",name:"极限挑战",sub:"破局创新",sec:45,note:"时间更紧，波动更真实"},
-    {id:"archive",em:"📖",name:"成长档案",sub:"创业图鉴",sec:0,note:"查看隐性成长、经营格局与熟客故事"}
+    {id:"novice",em:"🌱",name:"初入市井",sub:"启摊试炼",sec:75,note:"时间更宽裕，先学会摆摊"},
+    {id:"formal",em:"🔥",name:"正经营生",sub:"深耕实干",sec:60,note:"标准节奏，拼复盘与品质"},
+    {id:"extreme",em:"⚡",name:"破局争锋",sub:"逆风拓局",sec:45,note:"时间更紧，波动更真实"},
+    {id:"archive",em:"📖",name:"行商年鉴",sub:"创业图鉴",sec:0,note:"查看隐性成长、经营格局与熟客故事"}
   ];
   function hMode(){return GAME_MODES.filter(function(m){return m.id===S.mode})[0]||GAME_MODES[1]}
   function hEmotion(){var e=S.emotion||0;if(e<20)return{em:"😢",name:"无力低落"};if(e<40)return{em:"😔",name:"疲惫迷茫"};if(e>=85)return{em:"🌟",name:"成熟破局"};if(e>70)return{em:"😌",name:"坚韧通透"};return{em:"😐",name:"平稳常态"}}
@@ -3155,18 +3160,18 @@
      场景二：小城创业记
      ============================================================ */
   var C_SHOPS=[
-    {id:"snack",name:"零食小铺",em:"🍭",cost:4,price:9,unlock:0,shelf:5,desc:"街坊日常，薄利多销 · 保质期5天"},
-    {id:"tea",name:"奶茶小店",em:"🧋",cost:6,price:15,unlock:80,shelf:3,desc:"年轻人爱，回头客多 · 保质期3天"},
-    {id:"noodle",name:"面馆",em:"🍜",cost:8,price:18,unlock:200,shelf:2,desc:"刚需生意，客流稳定 · 保质期2天"},
-    {id:"fruit",name:"水果摊",em:"🍎",cost:7,price:14,unlock:400,shelf:2,desc:"看天吃饭，节假日爆单 · 保质期2天"}
+    {id:"snack",name:"闲食小肆",em:"🍭",cost:4,price:9,unlock:0,shelf:5,desc:"街坊日常，薄利多销 · 保质期5天"},
+    {id:"tea",name:"新式茶肆",em:"🧋",cost:6,price:15,unlock:80,shelf:3,desc:"年轻人爱，回头客多 · 保质期3天"},
+    {id:"noodle",name:"汤饼老铺",em:"🍜",cost:8,price:18,unlock:200,shelf:2,desc:"刚需生意，客流稳定 · 保质期2天"},
+    {id:"fruit",name:"时鲜果行",em:"🍎",cost:7,price:14,unlock:400,shelf:2,desc:"看天吃饭，节假日爆单 · 保质期2天"}
   ];
   var C_VISITORS=[
-    {type:"normal",em:"🧑",name:"普通街坊",w:"买点东西，正常结账"},
-    {type:"regular",em:"👵",name:"老熟人",w:"唠两句家常，想抹个零"},
-    {type:"credit",em:"👨",name:"邻居大哥",w:"手头紧，想赊个账"},
-    {type:"kid",em:"👦",name:"放学的孩子",w:"盯着零食走不动路"},
-    {type:"inspector",em:"👮",name:"检查的",w:"来看看店里的规矩"},
-    {type:"gossip",em:"👩",name:"爱聊天的阿姨",w:"打听街坊的闲事"}
+    {type:"normal",em:"🧑",name:"寻常街坊",w:"买点东西，正常结账"},
+    {type:"regular",em:"👵",name:"旧识邻翁",w:"唠两句家常，想抹个零"},
+    {type:"credit",em:"👨",name:"邻家兄长",w:"手头紧，想赊个账"},
+    {type:"kid",em:"👦",name:"庠序学童",w:"盯着零食走不动路"},
+    {type:"inspector",em:"👮",name:"巡市吏",w:"来看看店里的规矩"},
+    {type:"gossip",em:"👩",name:"巷口闲谈婶",w:"打听街坊的闲事"}
   ];
   var C_EVENTS=[
     {em:"🎊",name:"集市大集",text:"今天是赶集日，街上人山人海，生意格外红火！",apply:function(g){g.bonus+=5}},
@@ -3855,9 +3860,9 @@
       // v10.6 分发基建：水印 + 话题标签，把每张截图变成可被搜索的传播素材
       x.strokeStyle="#3a4270";x.lineWidth=1;x.beginPath();x.moveTo(44,922);x.lineTo(596,922);x.stroke();
       x.fillStyle="#8a95b8";x.font="20px sans-serif";x.fillText("城角夜市苑 · 点亮一条街的烟火",44,952);
-      x.fillStyle="#5ec8e8";x.font="18px sans-serif";x.fillText("#摆摊模拟器 #夜市人生 #解压小游戏",44,980);
+      x.fillStyle="#5ec8e8";x.font="18px sans-serif";x.fillText("#摆摊模拟器 #城角夜市苑 #解压小游戏",44,980);
       var img=c.toDataURL("image/png");
-      var shareText=(r.shareText||"我在《城角夜市苑》度过了另一个真实的夜晚。")+"\n#摆摊模拟器 #夜市人生 #解压小游戏";
+      var shareText=(r.shareText||"我在《城角夜市苑》度过了另一个真实的夜晚。")+"\n#摆摊模拟器 #城角夜市苑 #解压小游戏";
       cyOpenOverlay("📤","今晚成绩单 · 一键成片",
         "<img class='cy-poster' id='cyPoster' src='"+img+"' alt='成绩单分享图'>"+
         "<div class='sub' style='margin-top:8px'>微信内长按保存；其他浏览器点下方按钮直接下载。视频号/抖音/小红书均可发。</div>"+
@@ -4231,10 +4236,10 @@
     };
 
     var c2ModeMap={
-      novice:"星火启途<br><small>初次深耕 · 隐藏福利</small>",
-      formal:"烟火逐梦<br><small>正式创业 · 完整写实</small>",
-      extreme:"破局逆境<br><small>极限试炼 · 强者专属</small>",
-      archive:"岁月存档<br><small>成长图鉴 · 人生履历</small>"
+      novice:"市井初行<br><small>启摊试炼 · 首夜护航</small>",
+      formal:"烟火正业<br><small>深耕实干 · 完整写实</small>",
+      extreme:"逆风破局<br><small>争锋试炼 · 强者专属</small>",
+      archive:"行商年鉴<br><small>经营脉络 · 人生履历</small>"
     };
     Array.prototype.forEach.call(document.querySelectorAll(".mode-btn"),function(b){
       var m=b.getAttribute("data-mode");
