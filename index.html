@@ -672,7 +672,7 @@
         <div class="sub" style="margin-bottom:8px">进货计入库存，可卖多天。不同食材保鲜期不同：多数当晚，面饼/糖葫芦/甜甜圈可放 2 天。</div>
         <div class="line"><span>当前可卖库存</span><b id="yStockOnHand" style="color:var(--green)">0 份</b></div>
         <div class="line"><span>临期（明天到期）</span><b id="yStockNearExp" style="color:var(--gold)">0 份</b></div>
-        <div class="adv-toggle" id="stockAdvBtn">🔍 查看库存批次明细（进阶）</div>
+        <div class="adv-toggle" id="stockAdvBtn" onclick="this.classList.toggle('open');var d=document.getElementById('yStockBatchList');if(d)d.classList.toggle('open');try{SFX.play('click')}catch(e){}">🔍 查看库存批次明细（进阶）</div>
         <div id="yStockBatchList" class="sub adv-detail" style="font-size:10px;margin:6px 0;line-height:1.6"></div>
         <div style="display:flex;align-items:center;gap:10px;margin:8px 0">
           <button class="btn ghost sm" id="yStockMinus">−</button>
@@ -2340,8 +2340,16 @@
   var quickStartBtn=$("quickStartBtn");
   if(quickStartBtn)quickStartBtn.onclick=function(){
     SFX.play('click');
+    // v10.6：极速路径也要初始化埋点，否则最常用的新手入口反成数据盲区
+    if(!PLAT.shared.cy2||typeof PLAT.shared.cy2!=="object")PLAT.shared.cy2={};
+    var _c=PLAT.shared.cy2;
+    if(!_c.telemetry)_c.telemetry={introStart:Date.now(),introMs:0,entry:"quick",days:0,missed:0,shareClicks:0,autoOpens:0,challengeOpens:0};
+    if(!_c.telemetry.funnel)_c.telemetry.funnel={};
+    _c.telemetry.funnel.start=(_c.telemetry.funnel.start||0)+1;
+    _c.telemetry.funnel.quick=(_c.telemetry.funnel.quick||0)+1;
+    _c.guideDone=1;
     if(!PLAT.shared.openingDone){try{chooseIdentity('smoke')}catch(e){PLAT.shared.openingDone=1}}
-    if(PLAT.shared.cy2){PLAT.shared.cy2.guideDone=1;save()}
+    save();
     try{switchScene('yeshi')}catch(e){}
     var y=PLAT.scenes.yeshi;
     // 赠送初始库存，免去"开门被拦回去进货"的新手碰壁
@@ -3837,11 +3845,13 @@
         "📈 隐性成长："+r.growth+" · 🤝 熟客好感："+r.bonds,
         "🌃 "+r.title
       ];
-      var y=310;rows.forEach(function(t){x.fillStyle="#eef1ff";y=cyWrapText(x,t,44,y,552,38)+30});
-      x.strokeStyle="#3a4270";x.lineWidth=2;x.beginPath();x.moveTo(44,690);x.lineTo(596,690);x.stroke();
+      var y=310;rows.forEach(function(t){x.fillStyle="#eef1ff";y=cyWrapText(x,t,44,y,552,44)+40});
+      // v10.6：分隔线上移，填补海报中部空白，让截图更适合短视频
+      var sepY=Math.min(700,y+16);
+      x.strokeStyle="#3a4270";x.lineWidth=2;x.beginPath();x.moveTo(44,sepY);x.lineTo(596,sepY);x.stroke();
       x.fillStyle="#a8b0d8";x.font="24px sans-serif";
-      y=cyWrapText(x,r.summary,44,736,552,36);
-      x.fillStyle="#ffcf5c";x.font="bold 26px sans-serif";x.fillText("盈亏是生活，冷暖是人间，坚持是信仰。",44,900);
+      y=cyWrapText(x,r.summary,44,sepY+42,552,38);
+      x.fillStyle="#ffcf5c";x.font="bold 26px sans-serif";x.fillText("盈亏是生活，冷暖是人间，坚持是信仰。",44,Math.min(900,y+54));
       // v10.6 分发基建：水印 + 话题标签，把每张截图变成可被搜索的传播素材
       x.strokeStyle="#3a4270";x.lineWidth=1;x.beginPath();x.moveTo(44,922);x.lineTo(596,922);x.stroke();
       x.fillStyle="#8a95b8";x.font="20px sans-serif";x.fillText("城角夜市苑 · 点亮一条街的烟火",44,952);
