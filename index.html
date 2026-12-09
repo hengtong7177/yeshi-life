@@ -525,6 +525,7 @@
       <span>🎭 选一种活法</span><span>🔮 秘闻线索</span><span>🚪 老巷探秘</span><span>📖 收摊复盘</span>
     </div>
     <button class="btn" id="startBtn" style="width:80%;font-size:17px;padding:16px">开始我在人间的一夜</button>
+    <button class="btn ghost" id="quickStartBtn" style="width:80%;margin-top:9px;font-size:13px;padding:10px">⚡ 极速开局（跳过选择，直接开摊）</button>
     <div class="sub" style="margin-top:16px;font-size:11px">进度自动保存在本机 · 无需登录 · 完全免费试玩</div>
   </div>
 
@@ -2335,6 +2336,19 @@
     checkReturnGift(true);
     renderHub();renderModeUI();show("hub");
   };
+  // v10.6 分发基建：极速开局——跳过身份/Hub，默认身份+赠库存直入备货，压缩首局到 90 秒
+  var quickStartBtn=$("quickStartBtn");
+  if(quickStartBtn)quickStartBtn.onclick=function(){
+    SFX.play('click');
+    if(!PLAT.shared.openingDone){try{chooseIdentity('smoke')}catch(e){PLAT.shared.openingDone=1}}
+    if(PLAT.shared.cy2){PLAT.shared.cy2.guideDone=1;save()}
+    try{switchScene('yeshi')}catch(e){}
+    var y=PLAT.scenes.yeshi;
+    // 赠送初始库存，免去"开门被拦回去进货"的新手碰壁
+    if(!(y.stockBatches||[]).length){y.stockBatches=[{buyDay:y.day,qty:5,food:'jianbing'}];save()}
+    renderHome();show("home");
+    toast("⚡ 极速开局：已备好 5 份煎饼，直接开门就能赚第一笔");
+  };
 
   /* ---------- 主页渲染 ---------- */
   var selStall="corner",selFood="jianbing",yStock=3;
@@ -3779,13 +3793,14 @@
         var p=AD_SLOTS.placements[k];
         html+="<div class='line' style='margin-top:8px'><span>"+p.label+"</span><b style='color:"+(AD_SLOTS.enabled&&p.unitId?"var(--green)":"var(--sub)")+"'>"+(AD_SLOTS.enabled&&p.unitId?"已配置":"演示关闭")+"</b></div>";
       });
-      html+="<button class='btn sm' id='cyAdTry' style='width:100%;margin-top:10px'>"+(AD_SLOTS.enabled?"看一次自愿广告领线索片":"演示版未开启，无需观看")+"</button>";
+      html+="<button class='btn sm' id='cyAdTry' style='width:100%;margin-top:10px'>"+(AD_SLOTS.enabled?"免费获取 · 今晚收益翻倍（自愿）":"演示版未开启，无需观看")+"</button>";
       cyOpenOverlay("🎬","激励广告位 · 自愿且克制",html);
       $("cyAdTry").onclick=function(){
         if(!AD_SLOTS.enabled){toast("演示版未开启广告，直接玩就好");return}
-        requestRewardAd("clue_extra","自愿领取线索片",function(res){
-          if(res&&res.completed){addClue("看了自愿广告，得到一条线索",1);toast("🎁 自愿广告奖励已到账")}
-          else toast("没关系，不 impacted 核心玩法");
+        // v10.6：只做放大不做解锁——翻倍已有收益，不发线索/不解锁内容
+        requestRewardAd("revive","免费获取今晚收益翻倍",function(res){
+          if(res&&res.completed){PLAT.shared.coins+=10;save();toast("🎁 收益翻倍补贴 +10 元已到账")}
+          else toast("没关系，不影响核心玩法");
         });
       };
     }
@@ -3827,12 +3842,22 @@
       x.fillStyle="#a8b0d8";x.font="24px sans-serif";
       y=cyWrapText(x,r.summary,44,736,552,36);
       x.fillStyle="#ffcf5c";x.font="bold 26px sans-serif";x.fillText("盈亏是生活，冷暖是人间，坚持是信仰。",44,900);
+      // v10.6 分发基建：水印 + 话题标签，把每张截图变成可被搜索的传播素材
+      x.strokeStyle="#3a4270";x.lineWidth=1;x.beginPath();x.moveTo(44,922);x.lineTo(596,922);x.stroke();
+      x.fillStyle="#8a95b8";x.font="20px sans-serif";x.fillText("城角夜市苑 · 点亮一条街的烟火",44,952);
+      x.fillStyle="#5ec8e8";x.font="18px sans-serif";x.fillText("#摆摊模拟器 #夜市人生 #解压小游戏",44,980);
       var img=c.toDataURL("image/png");
-      cyOpenOverlay("📤","今晚成绩单 · 长按保存",
+      var shareText=(r.shareText||"我在《城角夜市苑》度过了另一个真实的夜晚。")+"\n#摆摊模拟器 #夜市人生 #解压小游戏";
+      cyOpenOverlay("📤","今晚成绩单 · 一键成片",
         "<img class='cy-poster' id='cyPoster' src='"+img+"' alt='成绩单分享图'>"+
-        "<div class='sub' style='margin-top:8px'>微信内请长按图片保存；其他浏览器可右键另存。</div>"+
-        "<button class='btn sm' id='cyCopyShare' style='width:100%;margin-top:9px'>复制分享文案</button>");
-      $("cyCopyShare").onclick=function(){cyCopyText(r.shareText||"我在《城角夜市苑》度过了另一个真实的夜晚。");toast("📋 分享文案已复制")};
+        "<div class='sub' style='margin-top:8px'>微信内长按保存；其他浏览器点下方按钮直接下载。视频号/抖音/小红书均可发。</div>"+
+        "<button class='btn' id='cySavePoster' style='width:100%;margin-top:9px'>💾 保存竖版截图（2:3 高清）</button>"+
+        "<button class='btn sm' id='cyCopyShare' style='width:100%;margin-top:9px'>📋 复制带话题的分享文案</button>");
+      $("cySavePoster").onclick=function(){
+        try{var a=document.createElement("a");a.download="城角夜市苑-第"+r.day+"天-"+r.profit+"元.png";a.href=img;a.click();toast("💾 已保存，去抖音/小红书发图吧")}
+        catch(e){toast("请长按图片保存到相册")}
+      };
+      $("cyCopyShare").onclick=function(){cyCopyText(shareText);toast("📋 带话题文案已复制")};
     }
     $("cyShareBtn").onclick=cyOpenReportShare;
     var cyShareBtn=cyEl("button","cyResultShare","btn ghost","📤 生成成绩单分享图",null);
@@ -3883,7 +3908,12 @@
       if(el<12||el>34)return;
       if($("modal").classList.contains("on")||$("cookModal").classList.contains("on")||$("nDecision").classList.contains("on"))return;
       CY_EVENT.lastDay=day;
-      var ev=CY_EVENTS[Math.floor(Math.random()*CY_EVENTS.length)];
+      // v10.6 反重复：最近 3 晚出现过的事件不进候选池，用组合换新鲜感
+      if(!Array.isArray(S.cyEventRecent))S.cyEventRecent=[];
+      var pool=CY_EVENTS.filter(function(e){return S.cyEventRecent.indexOf(e.id)<0});
+      if(!pool.length){S.cyEventRecent=[];pool=CY_EVENTS}
+      var ev=pool[Math.floor(Math.random()*pool.length)];
+      S.cyEventRecent.push(ev.id);if(S.cyEventRecent.length>3)S.cyEventRecent.shift();save();
       clockPause(G);
       var choices=ev.choices.map(function(c){return{label:c.label,sub:c.sub,run:function(){clockResume(G);c.run();save()}}});
       choiceModal(ev.em,ev.title,ev.text,choices,"随机夜市事件 · 每晚至多触发一次，选择会改变今晚收益与心情。");
@@ -3982,6 +4012,8 @@
       G=null;
       cyOldOpen.call(this);
       if(!$("play").classList.contains("on")||!G){G=prev;return}
+      var tf=(PLAT.shared.cy2&&PLAT.shared.cy2.telemetry&&PLAT.shared.cy2.telemetry.funnel)||null;
+      if(tf){tf.open=(tf.open||0)+1;save()}
       G.weather=w;
       G.bonusTraffic=(G.bonusTraffic||0)+w.traffic;
       if(w.waste){G.ingredientCost=(G.ingredientCost||0)+w.waste;toast("🌦️ "+w.name+"：食材损耗 +"+w.waste+" 元已计入今晚成本")}
@@ -4097,6 +4129,7 @@
       if(!PLAT.shared.cy2||typeof PLAT.shared.cy2!=="object")PLAT.shared.cy2={};
       var s=PLAT.shared.cy2;
       if(!s.telemetry)s.telemetry={introStart:Date.now(),introMs:0,entry:"",days:0,missed:0,shareClicks:0,autoOpens:0,challengeOpens:0};
+      if(!s.telemetry.funnel)s.telemetry.funnel={};
       if(!s.profile)s.profile={explore:0,relax:0,realistic:0,strategy:0,label:"观察中"};
       if(!s.daily)s.daily={date:"",tasks:[],progress:{},rewarded:0,note:""};
       if(!Array.isArray(s.badges))s.badges=[];
@@ -4162,7 +4195,7 @@
       "熟客记得你的味道，生活记得你的坚持",
       "生意拼火候，人生拼分寸",
       "低谷不是终点，复盘才是翻盘的开始",
-      "90%的人第一晚都会亏钱，你能撑过第几天？"
+      "第一晚街坊会帮你，从第二晚起才算真本事"
     ];
     c2El("div","c2Marquee","c2-marquee","<span>"+c2Lines.join("　·　")+"　·　"+c2Lines.join("　·　")+"</span>",$("intro"));
     var c2Eggs=["好好出摊，自有星光","慢慢来，稳就是快","今晚的风，会记得你的灯","亏损是账，成长是命","认真生活的人，终会被生活看见"];
@@ -4181,6 +4214,8 @@
       var st=c2State();
       st.telemetry.introMs=Date.now()-c2IntroAt;
       if(!st.telemetry.entry)st.telemetry.entry="intro";
+      if(!st.telemetry.funnel)st.telemetry.funnel={};
+      st.telemetry.funnel.start=(st.telemetry.funnel.start||0)+1;
       save();
       if(c2OldStart)c2OldStart.call(this);
     };
@@ -4500,6 +4535,7 @@
       version:C2V,
       profile:function(){return c2ProfileLabel()},
       telemetry:function(){return c2State().telemetry},
+      funnel:function(step){var t=c2State().telemetry;if(!t.funnel)t.funnel={};t.funnel[step]=(t.funnel[step]||0)+1;save();return t.funnel},
       daily:function(){var d=c2State().daily;return{date:d.date,pct:c2DailyPct(),tasks:d.tasks,progress:d.progress,rewarded:d.rewarded}},
       badges:function(){return c2State().badges},
       era:function(){return c2Era()},
