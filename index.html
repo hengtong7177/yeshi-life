@@ -442,6 +442,15 @@
   .xm-avatar{width:46px;height:46px;flex-shrink:0;border-radius:50%;background:linear-gradient(135deg,#2b4a5e,#3b2a4a);
     border:2px solid #5ec8e8;box-shadow:0 0 12px rgba(94,200,232,.3)}
   .xm-body{flex:1;min-width:0}
+  /* v10.5 强冲突结局标签：短视频截图钩子 */
+  .verdict-tag{display:inline-block;margin-top:7px;padding:5px 11px;border-radius:14px;font-size:13px;font-weight:800;
+    background:linear-gradient(135deg,rgba(255,207,92,.18),rgba(94,200,232,.12));border:1px solid var(--gold);color:var(--gold)}
+  /* v10.5 参数分层：高级信息默认折叠，新手只看核心 */
+  .adv-toggle{font-size:11px;color:var(--sub);cursor:pointer;padding:4px 0;user-select:none}
+  .adv-toggle::after{content:' ▾'}
+  .adv-toggle.open::after{content:' ▴'}
+  .adv-detail{display:none}
+  .adv-detail.open{display:block}
   /* v10.4 动漫分镜条：像漫画分镜的台词框 */
   .anime-panel{background:linear-gradient(135deg,rgba(94,200,232,.12),rgba(255,207,92,.08));border-left:3px solid #5ec8e8;
     border-radius:8px;padding:9px 11px;margin:2px 0 8px;box-shadow:inset 0 1px 0 rgba(255,255,255,.06)}
@@ -662,7 +671,8 @@
         <div class="sub" style="margin-bottom:8px">进货计入库存，可卖多天。不同食材保鲜期不同：多数当晚，面饼/糖葫芦/甜甜圈可放 2 天。</div>
         <div class="line"><span>当前可卖库存</span><b id="yStockOnHand" style="color:var(--green)">0 份</b></div>
         <div class="line"><span>临期（明天到期）</span><b id="yStockNearExp" style="color:var(--gold)">0 份</b></div>
-        <div id="yStockBatchList" class="sub" style="font-size:10px;margin:6px 0;line-height:1.6"></div>
+        <div class="adv-toggle" id="stockAdvBtn">🔍 查看库存批次明细（进阶）</div>
+        <div id="yStockBatchList" class="sub adv-detail" style="font-size:10px;margin:6px 0;line-height:1.6"></div>
         <div style="display:flex;align-items:center;gap:10px;margin:8px 0">
           <button class="btn ghost sm" id="yStockMinus">−</button>
           <div style="flex:1;text-align:center;font-size:18px;font-weight:800">备货 <span id="yStockNum">3</span> 份</div>
@@ -2834,7 +2844,13 @@
     if((G.good||0)<(G.sold||0)*0.5)short.push("品控不足：打磨匠心技艺、夯实核心竞争力");
     if(profit<0)short.push("定价偏差：创新经营思维、贴合客群需求");
     if(!short.length)short.push("无明显短板：保持节奏，持续复盘迭代");
-    return{title:title,summary:summary,short:short,growth:g,emo:emo,
+    // v10.5 强冲突结局标签：为短视频截图提供可剪辑的钩子（不做分享奖励）
+    var verdict = profit>=150 ? "🔥 一夜暴富 · 这条街今天归你"
+      : profit>=60 ? "🌟 小赚一笔 · 烟火气里有奔头"
+      : profit>0 ? "🌙 稳稳回本 · 平凡的一夜也闪光"
+      : profit>-40 ? "💧 差一点点 · 明晚再战"
+      : "🌧 一夜蒸发 · 但你还没认输";
+    return{title:title,summary:summary,verdict:verdict,short:short,growth:g,emo:emo,
       lifeView:S.lifeView||{days:0,events:0,good:0,bad:0,gov:0,stories:0},
       kindBalance:S.kindBalance||{good:0,bad:0,gov:0},
       events:events.map(function(e){return e.em+" "+e.title+" · "+e.review}),buffs:buffs};
@@ -2946,7 +2962,7 @@
     $("ledFixed").textContent="-"+fixedCost+" 元";
     $("ledEnv").textContent=(env>=0?"+":"")+Math.round(env*100)+"%";
     $("reviewCard").style.display="block";
-    $("reviewTitle").textContent="📖 "+rv.title;
+    $("reviewTitle").innerHTML="📖 "+rv.title+(rv.verdict?('<div class="verdict-tag">'+rv.verdict+'</div>'):'');
     $("reviewSummary").textContent=rv.summary;
     $("reviewGrowth").textContent="📈 隐性成长 "+rv.growth.total+"（经验"+rv.growth.experience+"·手艺"+rv.growth.craft+"·共情"+rv.growth.empathy+"·抗压"+rv.growth.resilience+"·格局"+rv.growth.perspective+"） · "+rv.emo.em+" "+rv.emo.name;
     var lv=rv.lifeView||{},kb=rv.kindBalance||{};
@@ -3758,7 +3774,7 @@
     $("cySaveBtn").onclick=cyOpenSaveCode;
 
     function cyOpenAdSlots(){
-      var html="<div class='sub'>激励广告位仅作商业位预埋：<b>自愿观看、看完才给奖励、绝不强制插屏</b>。当前演示版默认关闭，不影响任何核心玩法。</div>";
+      var html="<div class='sub'>🎬 我们承诺：<b>只做「放大」，不做「解锁」</b>——广告只会让已有收益翻倍、多一段可选剧情、多一个存档槽；<b>绝不看广告也能通关、绝不强制插屏、绝不打断烟火叙事</b>。当前演示版全部关闭，不影响任何核心玩法。</div>";
       Object.keys(AD_SLOTS.placements).forEach(function(k){
         var p=AD_SLOTS.placements[k];
         html+="<div class='line' style='margin-top:8px'><span>"+p.label+"</span><b style='color:"+(AD_SLOTS.enabled&&p.unitId?"var(--green)":"var(--sub)")+"'>"+(AD_SLOTS.enabled&&p.unitId?"已配置":"演示关闭")+"</b></div>";
@@ -3797,6 +3813,7 @@
       x.fillStyle="#ffcf5c";x.font="bold 44px sans-serif";x.fillText("城角夜市苑",44,86);
       x.fillStyle="#a8b0d8";x.font="22px sans-serif";x.fillText("第 "+r.day+" 天 · 今晚成绩单",44,126);
       x.fillStyle=r.profit>=0?"#5ee6a8":"#ff6b8a";x.font="bold 86px sans-serif";x.fillText((r.profit>=0?"+":"")+r.profit+" 元",44,236);
+      if(r.verdict){x.fillStyle="#ffcf5c";x.font="bold 25px sans-serif";x.fillText(r.verdict,44,278)}
       x.fillStyle="#eef1ff";x.font="26px sans-serif";
       var rows=[
         "🌤️ 天气："+(r.weatherName||"—")+" · 🎚️ 模式："+(r.modeName||"—"),
@@ -3838,6 +3855,23 @@
       {id:"price",em:"📈",title:"批发价临时上涨",text:"供货商发消息说明晚原料要涨价，你得先扛一批。",choices:[
         {label:"照常进货",sub:"食材成本+3",run:function(){G.ingredientCost=(G.ingredientCost||0)+3;toast("📦 成本上涨，已计入今晚账本")}},
         {label:"改卖小份",sub:"客流-1，心境+1",run:function(){G.bonusTraffic=(G.bonusTraffic||0)-1;hEmotionAdd(1);toast("🪶 小份策略：少赚但更稳")}}
+      ]},
+      // v10.5 长线事件库扩充：暴雨/同行竞争/突发客人/深夜暖心，延缓内容消耗
+      {id:"rain",em:"🌧️",title:"暴雨突然砸下来",text:"头顶的棚布开始漏水，客人纷纷往屋檐下躲。",choices:[
+        {label:"撑伞去接客",sub:"客流+1，心境-1",run:function(){G.bonusTraffic=(G.bonusTraffic||0)+1;hEmotionAdd(-1);toast("☔ 你撑着伞把两位客人请到了棚下")}},
+        {label:"先护住食材",sub:"食材损耗-2，客流-1",run:function(){G.ingredientCost=Math.max(0,(G.ingredientCost||0)-2);G.bonusTraffic=(G.bonusTraffic||0)-1;toast("🧺 食材保住了，今晚少卖几份")}}
+      ]},
+      {id:"rival",em:"🥊",title:"隔壁摊开始抢客",text:"新来的摊主把喇叭开到最大，还降价两块，客人开始张望。",choices:[
+        {label:"亮出老味道",sub:"口碑+0.05，客流不变",run:function(){S.rep=Math.min(5,S.rep+0.05);toast("🔥 你没跟着降价，靠手艺留住老客")}},
+        {label:"跟着降价",sub:"收入-5，客流+2",run:function(){G.revenue=Math.max(0,(G.revenue||0)-5);G.bonusTraffic=(G.bonusTraffic||0)+2;toast("💸 价格战：人多了，赚得少了")}}
+      ]},
+      {id:"stranger",em:"🎈",title:"一个陌生人站着很久",text:"他盯着你的摊子看了半天，说想找一个人，也许在这儿吃过面。",choices:[
+        {label:"请他坐下聊",sub:"心境+2，口碑+0.03",run:function(){hEmotionAdd(2);S.rep=Math.min(5,S.rep+0.03);toast("🫂 有些夜，卖的不是面，是有人听他说话")}},
+        {label:"多给他一份",sub:"收入-3，心境+3",run:function(){G.revenue=Math.max(0,(G.revenue||0)-3);hEmotionAdd(3);toast("🍜 那份面，他说像小时候的味道")}}
+      ]},
+      {id:"warm",em:"🏮",title:"深夜最后一位客人",text:"收摊前来了个赶夜路的人，兜里钱不够，问能不能欠一点。",choices:[
+        {label:"按原价卖给他",sub:"收入-4，心境+3",run:function(){G.revenue=Math.max(0,(G.revenue||0)-4);hEmotionAdd(3);toast("🌙 你说：钱不够就先拿着，路要紧")}},
+        {label:"收摊回家",sub:"心境-1，口碑不变",run:function(){hEmotionAdd(-1);toast("🚶 你收了摊，心里却记挂了一路")}}
       ]}
     ];
     var CY_EVENT={lastDay:0};
@@ -4014,6 +4048,7 @@
         rep:(PLAT.shared.rep||0).toFixed(1),emotion:emo,growth:growth,bonds:bonds,
         weatherName:w?w.name:"—",modeName:mode.name,
         title:$("reviewTitle").textContent.replace(/^📖\s*/,""),
+        verdict:(profit>=150?"🔥 一夜暴富 · 这条街今天归你":profit>=60?"🌟 小赚一笔 · 烟火气里有奔头":profit>0?"🌙 稳稳回本 · 平凡的一夜也闪光":profit>-40?"💧 差一点点 · 明晚再战":"🌧 一夜蒸发 · 但你还没认输"),
         summary:$("reviewSummary").textContent||"今晚继续积累了真实经验。",
         shareText:"我在《城角夜市苑》摆了"+completedDay+"天摊，今晚净赚"+profit+"元，接待"+(G&&G.sold||0)+"位客人，完美出锅"+(G&&G.perfect||0)+"次。盈亏是生活，冷暖是人间，来试试你能撑几天？"
       };
@@ -4278,7 +4313,15 @@
       var st=c2State(),html="<h2>🏅 勋章墙 · 人生履历</h2><div class='sub' style='font-size:11px'>本地画像："+c2ProfileLabel()+" · 已见证奇遇 "+((PLAT.shared.storyMet||[]).length)+" 段 · 所有数据只存本机</div><div style='margin-top:8px'>";
       if(!st.badges.length)html+="<span class='sub' style='font-size:11px'>还没有勋章。第 1 天收摊就能拿到「入行纪念」。</span>";
       st.badges.forEach(function(b){html+="<span class='c2-medal' title='"+b.desc+"'>"+b.name+"</span>"});
-      html+="</div>";c2BadgeCard.innerHTML=html;
+      html+="</div>";
+      // v10.5 本地战绩榜：只展示本机数据，不分享、不发奖，靠玩家自发截图传播
+      html+="<div class='local-record' style='margin-top:11px;padding:10px;border-radius:10px;background:rgba(94,200,232,.08);border:1px solid #3a5a6b'>"+
+        "<div style='color:#5ec8e8;font-weight:800;font-size:12px;margin-bottom:6px'>📊 我的城角履历（本机记录）</div>"+
+        "<div class='sub' style='font-size:11px;line-height:1.8'>"+
+        "摆摊天数：<b>"+(PLAT.scenes.yeshi.day||1)+"</b> 天 · 累计营收：<b>"+Math.round(PLAT.shared.totalRevenue||0)+"</b> 元<br>"+
+        "当前连胜：<b>"+(PLAT.shared.streak||0)+"</b> 天 · 勋章 <b>"+st.badges.length+"</b> 枚 · 熟悉街坊 <b>"+Object.keys(PLAT.shared.bonds||{}).length+"</b> 位"+
+        "</div><div class='sub' style='font-size:10px;margin-top:5px;color:#8a95b8'>可截图发给朋友比一比；排行榜不存在于服务器，纯本机。</div></div>";
+      c2BadgeCard.innerHTML=html;
     }
 
     var c2PlanCard=c2El("div","c2PlanCard","card","",null);
@@ -4419,7 +4462,10 @@
       if(G&&S.mode!=="extreme"){
         if(day<=3){
           var est=(G.revenue||0)-((G.stall&&G.stall.rent)||0)-(G.ingredientCost||0)-6+((G.bonusCoin||0)+(G.errandCoin||0));
-          if(est<-10){var help=Math.min(30,-10-est+8);G.bonusCoin=(G.bonusCoin||0)+help;toast("🌱 新手保底：今晚先给你补 "+help+" 元，别怕亏")}
+          // v10.5 新手正向体验保护：第1局必盈(+5)，第2局小亏兜底(-5)，第3局起维持原(-10)
+          var floor=(day===1?5:(day===2?-5:-10));
+          if(est<floor){var help=Math.min(60,floor-est+8);G.bonusCoin=(G.bonusCoin||0)+help;
+            toast(day===1?("🌱 开张红包：第一晚先给你补 "+help+" 元，稳稳赚一笔"):("🌱 新手保底：今晚补 "+help+" 元，差一点就回本"))}
         }
         if((st.lossStreak||0)>=3){G.bonusCoin=(G.bonusCoin||0)+10;st.lossStreak=0;toast("🤝 连续低谷后，一位老熟客照顾了你一单（+10 元）")}
       }
