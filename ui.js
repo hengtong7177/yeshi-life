@@ -50,6 +50,44 @@ UI.prototype.button = function (label, x, y, w, h, onClick, opt) {
   this.text(label, x + w / 2, y + h / 2, opt.size || 18, disabled ? '#6a6c80' : (opt.color || this.colors.text), 'center', true);
   if (!disabled && onClick) this.hits.push({ x: x, y: y, w: w, h: h, label: String(label || ''), fn: onClick });
 };
+// v10.4 小满动漫头像：程序化 Canvas（大眼睛+腮红+厨师帽），零图片资源
+UI.prototype.xiaomanAvatar = function (x, y, s) {
+  var c = this.ctx, r = s || 12;
+  c.save();
+  c.fillStyle = '#fff8e8'; c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill();
+  c.fillStyle = '#f6c9a0'; c.beginPath(); c.arc(x, y + r * .18, r * .78, 0, Math.PI * 2); c.fill();
+  c.fillStyle = '#fffdf5'; c.beginPath(); c.ellipse(x, y - r * .72, r * .8, r * .42, 0, 0, Math.PI * 2); c.fill();
+  c.fillStyle = '#26364a'; c.beginPath(); c.arc(x - r * .3, y + r * .12, r * .14, 0, Math.PI * 2); c.fill();
+  c.beginPath(); c.arc(x + r * .3, y + r * .12, r * .14, 0, Math.PI * 2); c.fill();
+  c.fillStyle = 'rgba(239,138,138,.5)'; c.beginPath(); c.arc(x - r * .55, y + r * .42, r * .18, 0, Math.PI * 2); c.fill();
+  c.beginPath(); c.arc(x + r * .55, y + r * .42, r * .18, 0, Math.PI * 2); c.fill();
+  c.restore();
+};
+// v10.4 元宝图标：程序化绘制，零图片资源（只做视觉符号，金额口径仍为「元」）
+UI.prototype.ingot = function (x, y, size) {
+  var c = this.ctx, s = size || 14;
+  c.save();
+  var g = c.createLinearGradient(x, y - s / 2, x, y + s / 2);
+  g.addColorStop(0, '#ffe9a8'); g.addColorStop(.55, '#f5b83d'); g.addColorStop(1, '#d98b1f');
+  c.fillStyle = g;
+  c.beginPath(); c.ellipse(x, y + s * .08, s * .5, s * .34, 0, 0, Math.PI * 2); c.fill();
+  c.fillStyle = '#fff3c4';
+  c.beginPath(); c.ellipse(x, y - s * .3, s * .22, s * .16, 0, 0, Math.PI * 2); c.fill();
+  c.restore();
+};
+// v10.3 立体卡片：底部投影 + 顶部内高光，零图片资源
+UI.prototype.card3d = function (x, y, w, h, r, fill, glow) {
+  var c = this.ctx;
+  c.save();
+  c.shadowColor = 'rgba(0,0,0,0.45)'; c.shadowBlur = 18; c.shadowOffsetY = 8;
+  this.rect(x, y, w, h, r, fill);
+  c.restore();
+  if (glow) {
+    c.save(); c.globalAlpha = 0.10;
+    this.rect(x + 2, y + 2, w - 4, Math.max(4, h * 0.22), r || 8, '#ffffff');
+    c.restore();
+  }
+};
 // 进度条
 UI.prototype.bar = function (x, y, w, h, pct, color, bg) {
   this.rect(x, y, w, h, h / 2, bg || '#00000055');
