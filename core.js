@@ -1334,7 +1334,8 @@ function ensureBlast(save) {
   if (typeof b.offlineShownDay !== 'string') b.offlineShownDay = '';
   if (typeof b.invite !== 'string' || !b.invite) b.invite = s.cloudSlotId || blastInviteFallback();
   if (!b.ab || typeof b.ab !== 'object' || Array.isArray(b.ab)) b.ab = {};
-  if (b.ab.tutorial !== 30 && b.ab.tutorial !== 45) b.ab.tutorial = Math.random() < 0.5 ? 30 : 45;
+  // 微首局统一 30 秒：旧档可能残留 45，归一以免埋点/验收误判（字段保留，兼容旧档）
+  b.ab.tutorial = 30;
   if (typeof b.tutorialArmed !== 'number') b.tutorialArmed = 0;
   if (typeof b.tutorialDone !== 'number') b.tutorialDone = 0;
   return b;
@@ -1344,6 +1345,20 @@ function blastDailyReset(save) {
   if (b.ticketDay !== key) { b.ticketDay = key; b.tickets = 3; }
   if (b.ad.day !== key) { b.ad.day = key; b.ad.count = 0; b.ad.claimed = {}; }
   return b;
+}
+function blastTrack(save, step) {
+  var b = ensureBlast(save); if (!step) return b.funnel;
+  b.funnel[step] = (Number(b.funnel[step]) || 0) + 1;
+  saveSave(save); return b.funnel;
+}
+function blastConsumeTicket(save) {
+  var b = blastDailyReset(save);
+  if (b.tickets <= 0) return false;
+  b.tickets--; saveSave(save); return true;
+}
+function blastGrantTicket(save) {
+  var b = blastDailyReset(save);
+  b.tickets = Math.min(99, b.tickets + 1); saveSave(save); return b.tickets;
 }
 function blastSignIn(save) {
   var b = blastDailyReset(save), key = todayKey();
@@ -1400,20 +1415,6 @@ function blastPushRank(save, day, profit) {
   b.rank.sort(function (a, c) { return c.profit - a.profit; });
   if (b.rank.length > 10) b.rank.length = 10;
   saveSave(save); return b.rank;
-}
-function blastTrack(save, step) {
-  var b = ensureBlast(save); if (!step) return b.funnel;
-  b.funnel[step] = (Number(b.funnel[step]) || 0) + 1;
-  saveSave(save); return b.funnel;
-}
-function blastConsumeTicket(save) {
-  var b = blastDailyReset(save);
-  if (b.tickets <= 0) return false;
-  b.tickets--; saveSave(save); return true;
-}
-function blastGrantTicket(save) {
-  var b = blastDailyReset(save);
-  b.tickets = Math.min(99, b.tickets + 1); saveSave(save); return b.tickets;
 }
 function blastAdAllowed(save, slot) {
   var b = blastDailyReset(save), cfg = BLAST_AD_SLOTS.placements[slot], hour = new Date().getHours();

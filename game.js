@@ -369,7 +369,7 @@ function endBusiness() {
   var goal = 60 + Math.max(0, save.scene.day - 1) * 15;
   var res = core.settleDay(save, stall, stats);
   res.expired = lost;
-  // v9 差一点：目标没达成时给出明确缺口，制造“再来一晚”的未完成感
+  // v9 差一点：目标没达成时给出明确缺口，制造"再来一晚"的未完成感
   nearMiss = res.profit < goal ? { gap: goal - res.profit, goal: goal } : null;
   res.nearMiss = nearMiss;
   // v10.5 新手正向体验：首局补足到至少 +5（必盈），第2局兜底到 -5，第3局起不再补
@@ -888,7 +888,7 @@ function render() {
     ui.rect(W / 2 - 150, H - 52, 300, 40, 12, '#000000dd');
     ui.text(toast.text, W / 2, H - 32, 13, ui.colors.text, 'center', true);
   }
-  // 奖励弹层与 BLAST 轻弹层最后绘制：命中区最后注册，保证弹层按钮优先响应
+  // 奖励弹层最后绘制：命中区最后注册，保证弹层按钮优先响应
   drawRewardModal();
   drawBlastModal();
 }
@@ -1015,8 +1015,9 @@ function renderHome(pad, top) {
   ui.rect(pad, sy, W - 2 * pad, 46, 10, ui.colors.panel2);
   ui.text('📈 隐性成长 ' + g.total + '（经验' + g.experience + '·手艺' + g.craft + '·共情' + g.empathy + '·抗压' + g.resilience + '）', pad + 10, sy + 16, 10, ui.colors.gold, 'left', true);
   ui.text(emo.em + ' 心境：' + emo.name + ' · 坚持复盘，慢慢变强', pad + 10, sy + 34, 10, ui.colors.sub);
-  ui.text('进度自动存在本机 · 免费试玩 · 无内购无充值', W / 2, H - 30, 10, ui.colors.sub, 'center');
-  ui.text('演示版不含真实付费与数据采集；未成年人请在监护人指导下适度游戏。', W / 2, H - 14, 9, ui.colors.sub, 'center');
+  ui.text('进度自动存在本机 · 免费试玩 · 无内购无充值', W / 2, H - 44, 10, ui.colors.sub, 'center');
+  ui.text('演示版不含真实付费与数据采集；未成年人请在监护人指导下适度游戏。', W / 2, H - 30, 9, ui.colors.sub, 'center');
+  ui.text('无版号限量测试，不开内购。', W / 2, H - 14, 9, ui.colors.sub, 'center');
 }
 
 function renderOpening(pad, top) {
@@ -1035,7 +1036,7 @@ function renderOpening(pad, top) {
         { size: 12, fill: ui.colors.gold, color: '#1a1200' });
     })(OPENING_ROLES[i], i);
   }
-  ui.text('进度自动存在本机 · 免费试玩 · 无内购无充值', W / 2, H - 24, 10, ui.colors.sub, 'center');
+  ui.text('免费试玩 · 无内购 · 无版号限量测试；未成年人请在监护人指导下适度游戏。', W / 2, H - 24, 9, ui.colors.sub, 'center');
 }
 
 function renderProbe(pad, top) {
@@ -1472,7 +1473,7 @@ function renderRank(pad, top) {
 // ---------- 主循环 ----------
 function loop(ts) {
   var dt = Math.min(100, ts - lastTs); lastTs = ts;
-  if (blastModal) dt = 0; // 轻决策时冻结营业时钟，给新用户 5 秒安心选择
+  if (blastModal) dt = 0; // 轻决策时冻结营业时钟，顾客耐心同步顺延
   if (scene === 'play') {
     stats.timeLeft -= dt / 1000;
     var before = customers.length;
