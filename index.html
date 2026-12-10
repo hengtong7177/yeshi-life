@@ -2364,8 +2364,8 @@
     save();
     try{switchScene('yeshi')}catch(e){}
     var y=PLAT.scenes.yeshi;
-    // 赠送初始库存，免去"开门被拦回去进货"的新手碰壁
-    if(!(y.stockBatches||[]).length){y.stockBatches=[{buyDay:y.day,qty:5,food:'jianbing'}];save()}
+    // 赠送初始库存：即使有过期批次也要补足，避免新手第一脚就撞“库存空了”
+    if(yStockOf("jianbing",y.day)<3){addYStock("jianbing",5);save()}
     renderHome();show("home");
     toast("⚡ 极速开局：已备好 5 份煎饼，直接开门就能赚第一笔");
   };
@@ -2453,6 +2453,13 @@
     renderTasks();
     save();
   }
+  // v10.5 参数分层：库存批次明细默认折叠，新手只看租金/成本/保本份数
+  var stockAdvBtn=$("stockAdvBtn");
+  if(stockAdvBtn)stockAdvBtn.onclick=function(){
+    var detail=$("yStockBatchList");
+    this.classList.toggle("open");if(detail)detail.classList.toggle("open");
+    SFX.play("click");
+  };
   $("yStockMinus").onclick=function(){yStock=Math.max(1,yStock-1);renderHome()};
   $("yStockPlus").onclick=function(){yStock=Math.min(40,yStock+1);renderHome()};
   $("yStockBuyBtn").onclick=function(){
@@ -4741,7 +4748,7 @@
         if(profit<=0){toast("今晚没盈利，就不拿广告放大啦");return}
         adClaim("double_settle","看一段激励视频，本晚净利翻倍",function(){S.coins+=profit;toast("🔥 净利翻倍 +"+profit+" 元")});
       };
-      $("blastInviteBtn").onclick=function(){cyCopyText("我在《城角夜市苑》摆摊，邀请口令 "+s.invite);toast("📋 邀请口令已复制，分享不奖励")};
+      $("blastInviteBtn").onclick=function(){track("invite_copy");cyCopyText("我在《城角夜市苑》摆摊，邀请口令 "+s.invite);toast("📋 邀请口令已复制，分享不奖励")};
     }
     function bWrap(){
       var oldQuick=$("quickStartBtn").onclick;
@@ -4757,13 +4764,15 @@
         dailyReset();var s=bState();
         if(s.tickets<=0){
           choiceModal("🎟️","今晚出摊券用完了","每天 0 点恢复 3 张；你还可以自愿看一段激励视频补 1 张（演示版直接发放）。",[
-            {label:"看广告补 1 张",sub:"自愿，只补体力不解锁内容",run:function(){adClaim("traffic_boost","补一张出摊券",function(){s.tickets++;toast("🎟️ 出摊券 +1")})}},
+            {label:"看广告补 1 张",sub:"自愿，只补体力不解锁内容",run:function(){adClaim("traffic_boost","补一张出摊券",function(){s.tickets++;bRenderHome();toast("🎟️ 出摊券 +1")})}},
             {label:"明早再来",sub:"不催、不逼、不熬夜",run:function(){toast("🌙 明晚见")}}
           ],"今日已看 "+s.ad.count+"/8 次");return;
         }
-        s.tickets--;save();track("round_start");
         if(oldOpen)oldOpen.call(this);
-        if(G&&s.tutorialArmed&&!S.firstBiteDone){
+        // 只有真正进入营业页才扣券：库存空/租金不足时不误扣，也不误记开局漏斗
+        if(!G||!$("play").classList.contains("on")){track("open_blocked");return}
+        s.tickets--;save();track("round_start");
+        if(s.tutorialArmed&&!S.firstBiteDone){
           G.micro=true;G.duration=Math.min(G.duration||60,30);s.tutorialArmed=0;save();
           toast("🎓 新手试摊：30 秒 · 3 位顾客 · 完成送 50 金币");
         }
@@ -4786,6 +4795,7 @@
       var oldEnd=endDay;
       endDay=function(){
         var s=bState(),completedDay=PLAT.scenes.yeshi.day||1,micro=!!(G&&G.micro);
+        var before=PLAT.shared.coins||0;
         if(oldEnd)oldEnd.call(this);
         var profit=parseInt((($("resProfit").textContent)||"0").replace(/[^0-9\-]/g,""),10)||0;
         s.rank.push({day:completedDay,profit:profit,at:today()});

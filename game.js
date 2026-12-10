@@ -298,7 +298,7 @@ function startBusiness() {
   };
   if (!bs.tutorialDone && bs.tutorialArmed) {
     stats.micro = true;
-    stats.timeLeft = Math.min(stats.timeLeft, bs.ab.tutorial || 30);
+    stats.timeLeft = Math.min(stats.timeLeft, 30);
     bs.tutorialArmed = 0;
     core.saveSave(save);
     note('🎓 新手试摊：约 ' + stats.timeLeft + ' 秒 · 每位顾客一次小选择', 2600);
@@ -369,7 +369,7 @@ function endBusiness() {
   var goal = 60 + Math.max(0, save.scene.day - 1) * 15;
   var res = core.settleDay(save, stall, stats);
   res.expired = lost;
-  // v9 差一点：目标没达成时给出明确缺口，制造"再来一晚"的未完成感
+  // v9 差一点：目标没达成时给出明确缺口，制造“再来一晚”的未完成感
   nearMiss = res.profit < goal ? { gap: goal - res.profit, goal: goal } : null;
   res.nearMiss = nearMiss;
   // v10.5 新手正向体验：首局补足到至少 +5（必盈），第2局兜底到 -5，第3局起不再补
@@ -888,7 +888,7 @@ function render() {
     ui.rect(W / 2 - 150, H - 52, 300, 40, 12, '#000000dd');
     ui.text(toast.text, W / 2, H - 32, 13, ui.colors.text, 'center', true);
   }
-  // 奖励弹层最后绘制：命中区最后注册，保证弹层按钮优先响应
+  // 奖励弹层与 BLAST 轻弹层最后绘制：命中区最后注册，保证弹层按钮优先响应
   drawRewardModal();
   drawBlastModal();
 }
@@ -1472,7 +1472,7 @@ function renderRank(pad, top) {
 // ---------- 主循环 ----------
 function loop(ts) {
   var dt = Math.min(100, ts - lastTs); lastTs = ts;
-  if (blastModal) dt = 0; // 轻决策时冻结营业时钟，顾客耐心同步顺延
+  if (blastModal) dt = 0; // 轻决策时冻结营业时钟，给新用户 5 秒安心选择
   if (scene === 'play') {
     stats.timeLeft -= dt / 1000;
     var before = customers.length;
