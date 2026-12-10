@@ -1434,6 +1434,31 @@ function blastAdClaim(save, slot, grant) {
   return { ok: true, skipped: !BLAST_AD_SLOTS.enabled || !allowed.cfg.unitId };
 }
 
+// ---------- 爆款钩子纯逻辑（不改旧字段/枚举/存档含义，派生自现有数据） ----------
+// ① 今夜最佳时刻：从结算派生一句可晒的叙事，无副作用、无奖励
+function blastHighlight(res) {
+  if (!res) return '今夜的老巷，灯一直亮到最后一桌散去。';
+  if (res.perfect >= 5) return '连出 ' + res.perfect + ' 份完美火候，老巷的灯为你多亮了一会儿。';
+  if ((res.comboMax || 0) >= 3) return '最高 ' + res.comboMax + ' 连击，烟火时刻把整条巷子都点着了。';
+  if ((res.tips || 0) > 0) return '有新客多留了 ' + res.tips + ' 元赏钱，说这口老味道值得。';
+  if (res.profit > 0) return '净赚 ' + res.profit + ' 元，今晚的辛苦有了回响。';
+  return '没赚到钱，但你还是把摊子收得干干净净，明晚再来。';
+}
+// ③ 次日悬念钩：按日期确定性生成一条老巷后续，纯展示不发放，避免"分享得奖励"嫌疑
+var NEXT_HOOKS = [
+  '隔壁修鞋的老陈今晚没出摊，窗上留了张字条：「明早帮我留一份。」',
+  '老巷那盏忽明忽暗的路灯，今晚忽然稳了——有人说，是有人悄悄修好了它。',
+  '李婶把孙女的画贴在你摊边：画里是你颠勺的样子，旁边写着「最香」。',
+  '收摊时拾到一枚旧钥匙，系着红绳。老巷里，谁在等它回家？',
+  '今晚最后一位客人是熟面孔，他只说了一句：「明天还来。」',
+  '巷口的广播坏了三天，今夜忽然响起一段老歌，谁也没去修。',
+  '你在摊下发现一本旧账本，第一页写着一个人的名字，和你同名。'
+];
+function blastNextHook(save) {
+  var d = save && save.scene ? save.scene.day : 1;
+  return NEXT_HOOKS[(Math.max(1, d) - 1) % NEXT_HOOKS.length];
+}
+
 module.exports = {
   Store: Store, todayKey: todayKey, DEF_SHARED: DEF_SHARED, defaultSave: defaultSave, loadSave: loadSave, saveSave: saveSave,
   GOODS: GOODS, STALLS: STALLS, isGoodUnlocked: isGoodUnlocked,
@@ -1472,5 +1497,6 @@ module.exports = {
   blastSignIn: blastSignIn, blastOfflineSettle: blastOfflineSettle, blastOfflineClaimed: blastOfflineClaimed,
   blastOfflineDouble: blastOfflineDouble, blastOfflineTouch: blastOfflineTouch,
   blastRankText: blastRankText, blastPushRank: blastPushRank,
-  blastAdAllowed: blastAdAllowed, blastAdClaim: blastAdClaim
+  blastAdAllowed: blastAdAllowed, blastAdClaim: blastAdClaim,
+  blastHighlight: blastHighlight, blastNextHook: blastNextHook
 };

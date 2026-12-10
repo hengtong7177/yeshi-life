@@ -118,6 +118,7 @@ var rankPostedAt = 0;
 var rewardModal = null;       // 奖励弹层（层级突破/惊喜/徽章/战绩卡）
 var blastModal = null;        // BLAST 轻决策/余温/券用完弹层（独立于奖励弹层）
 var blastPausedAt = 0;        // 微决策暂停时钟起点
+var nextHookText = '';        // ③ 次日悬念钩：按日期渲染的老巷后续短句（纯展示）
 var recRef = { matched: false, inviter: false };
 // 好友推荐来源：微信启动 query 或浏览器 ?inviter=，只做回流记录，不强制分享
 try {
@@ -598,10 +599,16 @@ function openTitles() {
 }
 function doBattleCard(fromResult) {
   var card = core.battleCard(save);
+  // ① 传播钩子：把"今夜最佳时刻"叙事拼进可晒战绩卡（纯展示，无奖励、分享不奖励）
+  try {
+    var hi = core.blastHighlight(resultData);
+    card = '【城角夜市苑 · 今夜最佳时刻】\n' + hi + '\n\n' + card;
+    core.blastTrack(save, 'poster_make');
+  } catch (e) {}
   try {
     if (typeof wx !== 'undefined' && wx.setClipboardData) wx.setClipboardData({ data: card });
     else if (typeof navigator !== 'undefined' && navigator.clipboard) navigator.clipboard.writeText(card);
-    note('成绩单已复制 · 含净利/口碑/秘闻进度，可发微信群或朋友圈', 2600);
+    note('战绩海报已复制 · 含今夜最佳时刻，可自愿发朋友圈', 2600);
   } catch (e) { note('复制失败，可在操作卡中查看'); }
   beep('coin');
   rewardModal = null;
@@ -690,6 +697,11 @@ function blastBoot() {
   var off = core.blastOfflineSettle(save);
   if (sign.bonus > 0) {
     note('🔥 第 ' + sign.step + ' 天灯火 +' + sign.bonus + ' 元' + (sign.skin ? ' · 解锁霓虹夜肆' : ''), 2800);
+  }
+  // ③ 次日悬念钩：第二天起在首页给一条老巷后续，追剧情而非只领钱
+  if (save.scene.day >= 2) {
+    nextHookText = core.blastNextHook(save);
+    core.blastTrack(save, 'hook_next');
   }
   if (off.warm > 0 && core.blastOfflineClaimed(save)) {
     var warm = off.warm;
@@ -796,20 +808,25 @@ function blastMicroEvent() {
     ] }
   ];
   var ev = pool[Math.floor(Math.random() * pool.length)];
-  function choose(i) {
+  function choose(i, timedOut) {
     blastResumeClock();
     blastModal = null;
     try { ev.a[i].run(); } catch (e) {}
+    // ② 限时钩：超时自动走稳妥项，不扣钱不惩罚，只影响叙事与埋点
+    if (timedOut) { core.blastTrack(save, 'micro_timeout'); note('⏱ 你犹豫了一下，按最稳妥的方式做了'); }
     core.saveSave(save);
   }
   blastPauseClock();
   blastModal = {
     em: ev.em, title: ev.t,
-    lines: [ev.x, '每 ' + need + ' 位顾客一次微决策，5 秒内选完；选错不致死。'],
+    lines: [ev.x, '每 ' + need + ' 位顾客一次微决策 · 3 秒内选，超时按稳妥项走（不扣钱）'],
+    deadline: Date.now() + 3000,
+    duration: 3000,
     actions: [
-      { t: ev.a[0].label + ' · ' + ev.a[0].sub, f: function () { choose(0); } },
-      { t: ev.a[1].label + ' · ' + ev.a[1].sub, f: function () { choose(1); } }
-    ]
+      { t: ev.a[0].label + ' · ' + ev.a[0].sub, f: function () { choose(0, false); } },
+      { t: ev.a[1].label + ' · ' + ev.a[1].sub, f: function () { choose(1, false); } }
+    ],
+    onTimeout: function () { choose(0, true); }
   };
 }
 function blastCopyInvite() {
@@ -839,6 +856,11 @@ function drawBlastModal() {
   ui.card3d(pad, boxY, W - 2 * pad, boxH, 16, ui.colors.panel, true);
   ui.text(blastModal.em || '✨', W / 2, boxY + 36, 28, ui.colors.gold, 'center');
   ui.text(blastModal.title || '', W / 2, boxY + 72, 18, ui.colors.text, 'center', true);
+  // ② 限时微决策：3 秒倒计时条，视觉有紧迫感但不逼氪、不惩罚
+  if (blastModal.deadline && blastModal.duration) {
+    var left = Math.max(0, Math.min(1, (blastModal.deadline - Date.now()) / blastModal.duration));
+    ui.bar(pad + 18, boxY + 92, W - 2 * pad - 36, 6, left * 100, left < 0.34 ? ui.colors.red : ui.colors.gold);
+  }
   var y = boxY + 108;
   (blastModal.lines || []).forEach(function (line) {
     y = ui.wrap(line, pad + 18, y, W - 2 * pad - 36, 24, 13, ui.colors.sub) + 10;
@@ -913,7 +935,9 @@ function renderHome(pad, top) {
     : (save.scene.day <= 1 ? '🌙 第一晚先熟悉摊位，收摊后老巷会给你第一次探秘'
     : '🤖 小满：看天气再进货，稳住火候，熟客会记住你的味道'));
   ui.xiaomanAvatar(pad + 16, top + 96, 11);
-  ui.wrap('小满建议：' + advice, pad + 32, top + 88, W - 2 * pad - 38, 16, 10, '#5ec8e8');
+  // ③ 次日悬念钩并入建议行：Day≥2 显示一条老巷后续，追剧情而非只领钱（纯展示不奖励）
+  var hookLine = nextHookText ? ('📜 ' + nextHookText + '\n') : '';
+  ui.wrap(hookLine + '小满建议：' + advice, pad + 32, top + 86, W - 2 * pad - 38, 15, 10, '#5ec8e8');
   var hy = top + 108;
   var tp = core.tierProgress(save);
   ui.card3d(pad, hy, W - 2 * pad, 108, 12, '#2b2340', true);
@@ -1242,7 +1266,7 @@ function renderResult(pad, top) {
   }, { size: 11, disabled: r.profit <= 0 });
   ui.button('🍡 小吃试看（自愿）', W / 2 + 4, H - 224, 146, 34, blastSkinTrial, { size: 11 });
   ui.button('🔮 今夜线索到手，去老巷看看', W / 2 - 130, H - 168, 260, 44, openProbe, { fill: ui.colors.panel2, size: 14 });
-  ui.button('📤 晒今晚成绩单', W / 2 - 130, H - 116, 260, 44, function () { doBattleCard(true); }, { fill: ui.colors.panel2, size: 14 });
+  ui.button('🖼 生成今夜战绩海报', W / 2 - 130, H - 116, 260, 44, function () { doBattleCard(true); }, { fill: ui.colors.panel2, size: 14 });
   ui.button('📖 查看收摊复盘 →', W / 2 - 110, H - 62, 220, 48, function () { scene = 'review'; }, { fill: ui.colors.gold, color: '#1a1200', size: 18 });
 }
 var resultData = null;
@@ -1473,6 +1497,11 @@ function renderRank(pad, top) {
 // ---------- 主循环 ----------
 function loop(ts) {
   var dt = Math.min(100, ts - lastTs); lastTs = ts;
+  // ② 限时微决策：3 秒未选自动走稳妥项（纯叙事，不惩罚）
+  if (blastModal && blastModal.deadline && Date.now() >= blastModal.deadline && blastModal.onTimeout) {
+    var to = blastModal.onTimeout;
+    try { to(); } catch (e) { blastModal = null; }
+  }
   if (blastModal) dt = 0; // 轻决策时冻结营业时钟，顾客耐心同步顺延
   if (scene === 'play') {
     stats.timeLeft -= dt / 1000;
