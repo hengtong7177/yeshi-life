@@ -354,10 +354,11 @@ function loadSave() {
     d.shared.kindBalance[k] = Math.max(0, Number(d.shared.kindBalance[k]) || 0);
   });
   d.shared.saveVersion = 9;
+  ensureBlast(d);
   ensureDayState(d);
   return d;
 }
-function saveSave(d) { if (d) ensureDayState(d); Store.write(d); }
+function saveSave(d) { if (d) { ensureBlast(d); ensureDayState(d); } Store.write(d); }
 
 // ---- 商品解锁与 FIFO 库存：按 buyDay 先进先出核销 ----
 function isGoodUnlocked(save, key) {
@@ -1288,6 +1289,150 @@ function leaderboard(save) {
   return { list: list, myRank: (list.filter(function (r) { return r.me; })[0] || {}).rank };
 }
 
+// ============================================================
+// 爆款结构层 BLAST v1：出摊券 / 七日灯火 / 离线余温 / 本机榜 / 邀请码 / 漏斗
+// 兼容铁律：只新增 save.shared.blast，不改任何既有字段名/枚举/存档版本。
+// 广告位全部空 ID、默认关闭；只放大结果，不解锁内容；分享只带邀请码，不按次奖励。
+// ============================================================
+var BLAST_VERSION = '1.0.0';
+var BLAST_AD_SLOTS = {
+  enabled: false,
+  placements: {
+    traffic_boost: { unitId: '', label: '补一张出摊券' },
+    double_settle: { unitId: '', label: '本晚净利翻倍' },
+    restock_rescue: { unitId: '', label: '补货救援' },
+    revive_extend: { unitId: '', label: '续摊 30 秒' },
+    offline_double: { unitId: '', label: '离线余温翻倍' },
+    skin_trial: { unitId: '', label: '小吃试看' },
+    decor_draw: { unitId: '', label: '装扮抽一次' }
+  }
+};
+function blastInviteFallback() {
+  return 'CJ' + Date.now().toString(36).toUpperCase().slice(-6) + Math.random().toString(36).slice(2, 5).toUpperCase();
+}
+function ensureBlast(save) {
+  if (!save || !save.shared) return null;
+  var s = save.shared;
+  if (!s.blast || typeof s.blast !== 'object' || Array.isArray(s.blast)) s.blast = {};
+  var b = s.blast;
+  if (typeof b.tickets !== 'number' || !isFinite(b.tickets)) b.tickets = 3;
+  b.tickets = Math.max(0, Math.min(99, Math.floor(b.tickets)));
+  if (typeof b.ticketDay !== 'string') b.ticketDay = '';
+  if (!b.sign || typeof b.sign !== 'object' || Array.isArray(b.sign)) b.sign = { last: '', step: 0 };
+  if (typeof b.sign.step !== 'number' || !isFinite(b.sign.step)) b.sign.step = 0;
+  b.sign.step = Math.max(0, Math.min(7, Math.floor(b.sign.step)));
+  if (typeof b.sign.last !== 'string') b.sign.last = '';
+  if (!Array.isArray(b.rank)) b.rank = [];
+  if (!b.ad || typeof b.ad !== 'object' || Array.isArray(b.ad)) b.ad = { day: '', count: 0, claimed: {} };
+  if (!b.ad.claimed || typeof b.ad.claimed !== 'object' || Array.isArray(b.ad.claimed)) b.ad.claimed = {};
+  if (typeof b.ad.count !== 'number' || !isFinite(b.ad.count)) b.ad.count = 0;
+  if (!b.funnel || typeof b.funnel !== 'object' || Array.isArray(b.funnel)) b.funnel = {};
+  if (typeof b.offlineAt !== 'number' || !isFinite(b.offlineAt) || b.offlineAt <= 0) b.offlineAt = Date.now();
+  if (typeof b.offlinePending !== 'number' || !isFinite(b.offlinePending)) b.offlinePending = 0;
+  b.offlinePending = Math.max(0, Math.floor(b.offlinePending));
+  if (typeof b.offlineSettledDay !== 'string') b.offlineSettledDay = '';
+  if (typeof b.offlineShownDay !== 'string') b.offlineShownDay = '';
+  if (typeof b.invite !== 'string' || !b.invite) b.invite = s.cloudSlotId || blastInviteFallback();
+  if (!b.ab || typeof b.ab !== 'object' || Array.isArray(b.ab)) b.ab = {};
+  if (b.ab.tutorial !== 30 && b.ab.tutorial !== 45) b.ab.tutorial = Math.random() < 0.5 ? 30 : 45;
+  if (typeof b.tutorialArmed !== 'number') b.tutorialArmed = 0;
+  if (typeof b.tutorialDone !== 'number') b.tutorialDone = 0;
+  return b;
+}
+function blastDailyReset(save) {
+  var b = ensureBlast(save), key = todayKey();
+  if (b.ticketDay !== key) { b.ticketDay = key; b.tickets = 3; }
+  if (b.ad.day !== key) { b.ad.day = key; b.ad.count = 0; b.ad.claimed = {}; }
+  return b;
+}
+function blastTrack(save, step) {
+  var b = ensureBlast(save); if (!step) return b.funnel;
+  b.funnel[step] = (Number(b.funnel[step]) || 0) + 1;
+  saveSave(save); return b.funnel;
+}
+function blastConsumeTicket(save) {
+  var b = blastDailyReset(save);
+  if (b.tickets <= 0) return false;
+  b.tickets--; saveSave(save); return true;
+}
+function blastGrantTicket(save) {
+  var b = blastDailyReset(save);
+  b.tickets = Math.min(99, b.tickets + 1); saveSave(save); return b.tickets;
+}
+function blastSignIn(save) {
+  var b = blastDailyReset(save), key = todayKey();
+  var out = { step: b.sign.step, bonus: 0, skin: '' };
+  if (b.sign.last === key) return out;
+  var d = new Date(); d.setDate(d.getDate() - 1);
+  var y = d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+  b.sign.step = b.sign.last === y ? Math.min(7, b.sign.step + 1) : 1;
+  b.sign.last = key;
+  out.step = b.sign.step;
+  out.bonus = b.sign.step === 7 ? 80 : b.sign.step * 5;
+  save.shared.coins += out.bonus;
+  if (b.sign.step === 7 && (save.shared.ownedSkins || []).indexOf('neon') < 0) {
+    save.shared.ownedSkins.push('neon'); out.skin = '霓虹夜肆';
+  }
+  saveSave(save);
+  return out;
+}
+function blastOfflineSettle(save) {
+  var b = blastDailyReset(save), key = todayKey(), out = { warm: 0, pending: 0 };
+  if (b.offlineSettledDay !== key) {
+    var hrs = Math.min(8, Math.max(0, (Date.now() - b.offlineAt) / 3600000));
+    var rate = 2 + Math.min(3, Math.floor((Number(save.shared.rep) || 3) / 2));
+    var warm = Math.floor(hrs * rate);
+    if (warm > 0) { b.offlinePending = warm; save.shared.coins += warm; }
+    b.offlineAt = Date.now(); b.offlineSettledDay = key; saveSave(save);
+  }
+  out.warm = b.offlinePending; out.pending = b.offlinePending;
+  return out;
+}
+function blastOfflineClaimed(save) {
+  var b = ensureBlast(save), key = todayKey();
+  if (b.offlineShownDay === key) return false;
+  b.offlineShownDay = key; saveSave(save); return true;
+}
+function blastOfflineDouble(save) {
+  var b = ensureBlast(save), pending = Number(b.offlinePending) || 0;
+  if (pending <= 0) return 0;
+  save.shared.coins += pending; b.offlinePending = 0; saveSave(save); return pending;
+}
+function blastOfflineTouch(save) {
+  var b = ensureBlast(save);
+  b.offlineAt = Date.now(); b.offlinePending = 0; saveSave(save); return b.offlineAt;
+}
+function blastRankText(b) {
+  b = b || {};
+  var list = Array.isArray(b.rank) ? b.rank : [];
+  if (!list.length) return '还没有记录，今晚就是第一条';
+  return list.slice(0, 5).map(function (r, i) { return (i + 1) + '. 第' + r.day + '天 +' + r.profit + '元'; }).join('　·　');
+}
+function blastPushRank(save, day, profit) {
+  var b = blastDailyReset(save);
+  b.rank.push({ day: Math.max(1, Number(day) || 1), profit: Math.round(Number(profit) || 0), at: todayKey() });
+  b.rank.sort(function (a, c) { return c.profit - a.profit; });
+  if (b.rank.length > 10) b.rank.length = 10;
+  saveSave(save); return b.rank;
+}
+function blastAdAllowed(save, slot) {
+  var b = blastDailyReset(save), cfg = BLAST_AD_SLOTS.placements[slot], hour = new Date().getHours();
+  if (!cfg) return { ok: false, msg: '广告位不存在' };
+  if (hour >= 0 && hour < 7) return { ok: false, msg: '夜间不打扰，明早再来' };
+  if (b.ad.count >= 8) return { ok: false, msg: '今日激励次数已用完，直接玩就好' };
+  if (b.ad.claimed[slot]) return { ok: false, msg: '这项今天已领过，玩本身不靠广告解锁' };
+  return { ok: true, cfg: cfg };
+}
+function blastAdClaim(save, slot, grant) {
+  var allowed = blastAdAllowed(save, slot);
+  if (!allowed.ok) return allowed;
+  var b = ensureBlast(save);
+  b.ad.claimed[slot] = 1; b.ad.count++;
+  if (typeof grant === 'function') grant();
+  blastTrack(save, 'ad_complete'); saveSave(save);
+  return { ok: true, skipped: !BLAST_AD_SLOTS.enabled || !allowed.cfg.unitId };
+}
+
 module.exports = {
   Store: Store, todayKey: todayKey, DEF_SHARED: DEF_SHARED, defaultSave: defaultSave, loadSave: loadSave, saveSave: saveSave,
   GOODS: GOODS, STALLS: STALLS, isGoodUnlocked: isGoodUnlocked,
@@ -1318,5 +1463,13 @@ module.exports = {
   flowModifier: flowModifier, cookTolerance: cookTolerance,
   rollHumanEvents: rollHumanEvents, refreshBuffs: refreshBuffs, applyHumanEvents: applyHumanEvents,
   settleGrowth: settleGrowth, buildReview: buildReview, fixedDailyCost: fixedDailyCost,
-  rollEnvironment: rollEnvironment
+  rollEnvironment: rollEnvironment,
+  // 爆款结构层 BLAST v1
+  BLAST_VERSION: BLAST_VERSION, BLAST_AD_SLOTS: BLAST_AD_SLOTS,
+  ensureBlast: ensureBlast, blastDailyReset: blastDailyReset, blastTrack: blastTrack,
+  blastConsumeTicket: blastConsumeTicket, blastGrantTicket: blastGrantTicket,
+  blastSignIn: blastSignIn, blastOfflineSettle: blastOfflineSettle, blastOfflineClaimed: blastOfflineClaimed,
+  blastOfflineDouble: blastOfflineDouble, blastOfflineTouch: blastOfflineTouch,
+  blastRankText: blastRankText, blastPushRank: blastPushRank,
+  blastAdAllowed: blastAdAllowed, blastAdClaim: blastAdClaim
 };

@@ -525,8 +525,9 @@
       <span>🎭 选一种活法</span><span>🔮 秘闻线索</span><span>🚪 老巷探秘</span><span>📖 收摊复盘</span>
     </div>
     <button class="btn" id="startBtn" style="width:80%;font-size:17px;padding:16px">开始我在人间的一夜</button>
-    <button class="btn ghost" id="quickStartBtn" style="width:80%;margin-top:9px;font-size:13px;padding:10px">⚡ 极速开局（跳过选择，直接开摊）</button>
+    <button class="btn ghost" id="quickStartBtn" style="width:80%;margin-top:9px;font-size:13px;padding:10px">⚡ 30秒微缩试摊（直接开门）</button>
     <div class="sub" style="margin-top:16px;font-size:11px">进度自动保存在本机 · 无需登录 · 完全免费试玩</div>
+    <div class="disclaimer" id="blastLegal" style="margin-top:8px">演示版不含真实付费与数据采集；未成年人请在监护人指导下适度游戏。无版号限量测试，不开内购。</div>
   </div>
 
   <!-- v9 开局身份选择：无注册、无授权，选完立刻开摊 -->
@@ -552,7 +553,7 @@
     <div class="scroll">
       <div class="hub-head">
         <div class="logo">🌆</div>
-        <h1>真实人生模拟器</h1>
+        <h1>城角夜市苑</h1>
         <div class="sub">选择一段人生，开始你的故事</div>
       </div>
       <div class="hub-profile" id="hubProfile"></div>
@@ -1125,7 +1126,13 @@
       clue_extra:{unitId:"",label:"线索补片"},
       traffic_boost:{unitId:"",label:"临时客流"},
       revive:{unitId:"",label:"亏损救急"},
-      oldfriend:{unitId:"",label:"老友剧情加一次"}
+      oldfriend:{unitId:"",label:"老友剧情加一次"},
+      double_settle:{unitId:"",label:"双倍收摊"},
+      restock_rescue:{unitId:"",label:"补货救援"},
+      revive_extend:{unitId:"",label:"复活续摊"},
+      offline_double:{unitId:"",label:"离线余温翻倍"},
+      skin_trial:{unitId:"",label:"小吃试吃"},
+      decor_draw:{unitId:"",label:"装扮抽一次"}
     }
   };
   var _rewardAds={};
@@ -2481,6 +2488,7 @@
     G={stall:st,food:fd,foodKey:selFood,duration:hMode().sec||60,start:Date.now(),revenue:0,sold:0,
        good:0,perfect:0,bonusTraffic:street.bonus+(S.probeTraffic||0)+(S.identity==="smoke"?1:0)+(S.runStreak>=3?2:0),street:street,bonusCoin:0,pauseUntil:0,viral:false,customers:[],nextCustomer:0,
        served:0,eventFired:false,combo:0,lost:0,patienceMs:15000,cookOpen:false,
+       micro:false,feverUntil:0,blastEventAt:0,
        pauseAccum:0,pauseStart:0,clockPaused:false,errandCoin:0,errands:[],errandFired:false,errand:null,
        ingredientCost:0,expired:exp.expired,salvage:exp.salvage};
     cookCust=null;cookCustObj=null;
@@ -2561,7 +2569,7 @@
       // 生成顾客（连续排队：只要没到客流上限就持续补位）
       // CY3：心境/隐性成长/善恶平衡真实修正客流
       var totalTraffic=Math.max(3,(G.stall.traffic+G.bonusTraffic)*hFlowMod());
-      var maxCustomers=Math.min(18,Math.round(totalTraffic/1.6));
+      var maxCustomers=G.micro?3:Math.min(18,Math.round(totalTraffic/1.6));
       var wantQueue=Math.min(4,2+Math.floor(S.rep/2)); // 口碑越高，同时排队的人越多
       var stockLeft=yStockOf(G.foodKey,PLAT.scenes.yeshi.day);
       if(elapsed<G.duration-4&&stockLeft>0&&G.customers.length<wantQueue&&G.served+G.lost<maxCustomers&&Date.now()>G.nextCustomer){
@@ -2630,7 +2638,8 @@
     {t:"正常出锅",d:"原价 · 标准火候",mul:1,zone:0,fame:0},
     {t:"吆喝揽客 +20%",d:"收入更高，但有点吵（口碑-0.3）",mul:1.2,zone:0,fame:-0.3},
     {t:"先给试吃 -30%",d:"少赚一点，好评+1，容易成常客",mul:0.7,zone:0,fame:1},
-    {t:"加急大火 +35%",d:"收入高，但火候区更窄更难",mul:1.35,zone:-8,fame:0}
+    {t:"加急大火 +35%",d:"收入高，但火候区更窄更难",mul:1.35,zone:-8,fame:0},
+    {t:"安慰小食 -20%",d:"红色耐心时挽回一单，好感+2",mul:0.8,zone:0,fame:2}
   ];
   function openNightService(custEl,custObj,regular){
     clockPause(G); // 接待决策期间冻结营业钟与所有顾客耐心
@@ -2686,9 +2695,11 @@
     if(perfectHit){G.combo=(G.combo||0)+1;if(G.combo>S.comboMax)S.comboMax=G.combo}
     else{G.combo=0}
     var comboBonus=G.combo>=2?Math.min(0.5,(G.combo-1)*0.1):0;
+    var feverNow=Date.now()<(G.feverUntil||0);
+    if(perfectHit&&G.combo>=3&&!feverNow){G.feverUntil=Date.now()+8000;feverNow=true;SFX.play('vip');toast("🔥 烟火时刻！接下来 8 秒收入 ×2")}
     var firstBite=!PLAT.scenes.yeshi.firstBiteDone;
     var priceMul=G.priceMul||1;
-    var income=Math.round(G.food.price*(mult+comboBonus)*(firstBite?2:1)*priceMul);
+    var income=Math.round(G.food.price*(mult+comboBonus)*(firstBite?2:1)*priceMul*(feverNow?2:1));
     if(firstBite){PLAT.scenes.yeshi.firstBiteDone=true;SFX.play('levelup');toast("🎊 开门大吉！第一单双倍收入")}
     G.revenue+=income;G.sold++;G.served++;
     // 流水透明：本单 = 售价收入 - 从库存 FIFO 核销的食材成本（接待策略可加成本）
@@ -4558,6 +4569,247 @@
       ambient:function(v){if(v!==undefined&&!!v!==!!c2State().ambient)c2AudioBtn.click();return c2State().ambient}
     };
     c2PickTasks();c2RenderDaily();c2RenderBadges();c2RenderPlan();c2RenderProfile();c2ApplyEra();save();
+  })();
+
+  /* ---------- 爆款结构层 BLAST v1：核心循环提速 / 留存三件套 / 自愿广告 / 邀请码 ---------- */
+  (function(){
+    var BV="1.0.0";
+    function bState(){
+      if(!PLAT.shared.blast||typeof PLAT.shared.blast!=="object")PLAT.shared.blast={};
+      var s=PLAT.shared.blast;
+      if(typeof s.tickets!=="number")s.tickets=3;
+      if(typeof s.ticketDay!=="string")s.ticketDay="";
+      if(typeof s.offlineAt!=="number")s.offlineAt=Date.now();
+      if(typeof s.offlinePending!=="number")s.offlinePending=0;
+      if(typeof s.offlineSettledDay!=="string")s.offlineSettledDay="";
+      if(typeof s.offlineShownDay!=="string")s.offlineShownDay="";
+      if(!s.sign||typeof s.sign!=="object")s.sign={last:"",step:0};
+      if(!Array.isArray(s.rank))s.rank=[];
+      if(!s.ad||typeof s.ad!=="object")s.ad={day:"",count:0,claimed:{}};
+      if(!s.ab||typeof s.ab!=="object")s.ab={tutorial:Math.random()<0.5?30:45};
+      if(typeof s.invite!=="string"||!s.invite)s.invite="CJ"+Math.random().toString(36).slice(2,8).toUpperCase();
+      if(!s.funnel||typeof s.funnel!=="object")s.funnel={};
+      if(typeof s.tutorialArmed!=="number")s.tutorialArmed=0;
+      if(typeof s.tutorialDone!=="number")s.tutorialDone=0;
+      return s;
+    }
+    function track(step){
+      var s=bState();s.funnel[step]=(s.funnel[step]||0)+1;
+      try{if(window.YESHI_ENHANCE_V2&&window.YESHI_ENHANCE_V2.funnel)window.YESHI_ENHANCE_V2.funnel(step)}catch(e){}
+      save();
+    }
+    function dailyReset(){
+      var s=bState();
+      if(s.ticketDay!==today()){
+        s.ticketDay=today();s.tickets=PLAT.shared.vip?5:3;
+        s.ad={day:today(),count:0,claimed:{}};save();
+      }
+    }
+    function adClaim(slot,label,reward){
+      dailyReset();
+      var s=bState(),h=new Date().getHours();
+      if(s.ad.claimed[slot]){toast("今天已经领过这个奖励了，明晚再来");return}
+      if(s.ad.count>=8){toast("今日激励视频已达上限，先玩一会儿吧");return}
+      if(h>=0&&h<7){toast("深夜不打扰，明早再来领这个奖励");return}
+      track("ad_request");track("ad_show");
+      requestRewardAd(slot,label,function(res){
+        if(!res||res.ok===false){track("ad_fail");return}
+        s.ad.count++;s.ad.claimed[slot]=1;track("ad_complete");
+        try{reward()}catch(e){}
+        save();
+      });
+    }
+    function ensureCard(id,parent,before){
+      var el=$(id);
+      if(!el){el=document.createElement("div");el.id=id;el.className="card";
+        if(parent&&before)parent.insertBefore(el,before);else if(parent)parent.appendChild(el)}
+      return el;
+    }
+    function bRenderHome(){
+      dailyReset();
+      var s=bState(),top=document.querySelector(".topbar");
+      if(top){
+        var tag=$("blastTicketTag");
+        if(!tag){tag=document.createElement("div");tag.id="blastTicketTag";tag.className="day-tag";top.appendChild(tag)}
+        tag.textContent="🎟️ 出摊券 "+s.tickets+" · 明早恢复";
+      }
+      var homeScroll=document.querySelector("#home .scroll");
+      if(homeScroll){
+        var card=ensureCard("blastHomeCard",homeScroll,homeScroll.querySelector(".scene-card"));
+        var dots="";
+        for(var i=1;i<=7;i++)dots+="<span style='display:inline-block;width:17px;height:17px;line-height:17px;text-align:center;border-radius:50%;margin-right:4px;font-size:10px;background:"+(i<=s.sign.step?"var(--gold)":"var(--card2)")+";color:"+(i<=s.sign.step?"#1a1200":"var(--sub)")+"'>"+i+"</span>";
+        card.innerHTML="<h2>🎟️ 出摊券 · 七日灯火</h2>"+
+          "<div class='sub'>"+dots+" <b>连续 "+s.sign.step+" 天</b> · 第7天送限定「霓虹夜肆」</div>"+
+          "<div class='sub' style='margin-top:8px;font-size:10px;line-height:1.6'>广告只放大收益，不解锁内容；分享只带邀请码，不给奖励。今日激励已用 "+s.ad.count+"/8。</div>"+
+          "<div style='display:flex;gap:6px;margin-top:9px;flex-wrap:wrap'>"+
+          "<button class='btn sm' id='blastRestockHome'>📦 补货救援</button>"+
+          "<button class='btn sm ghost' id='blastTasteBtn'>🍡 小吃试看</button>"+
+          "<button class='btn sm ghost' id='blastDecorBtn'>🎀 装扮抽一次</button></div>";
+        $("blastRestockHome").onclick=function(){
+          if(yStockOf(selFood,S.day)>=2){toast("库存还够，先留着这次机会");return}
+          adClaim("restock_rescue","看一段激励视频，立刻补货",function(){addYStock(selFood,3);renderHome();toast("📦 已补 3 份「"+FOODS[selFood].name+"」")});
+        };
+        $("blastTasteBtn").onclick=function(){
+          var locked=FOOD_ORDER.filter(function(k){return S.unlockedFoods.indexOf(k)<0})[0];
+          if(!locked){toast("所有小吃都学会了，去看看别的摊吧");return}
+          adClaim("skin_trial","看一段激励视频，试吃一道未学会的小吃",function(){addYStock(locked,2);toast("🍡 试吃装到账：「"+FOODS[locked].name+"」×2，仍不永久解锁")});
+        };
+        $("blastDecorBtn").onclick=function(){
+          var pool=SKINS.filter(function(x){return S.skins.indexOf(x.id)<0});
+          if(!pool.length){toast("装扮已集齐，今晚就靠手艺出彩");return}
+          var pick=pool[Math.floor(Math.random()*pool.length)];
+          adClaim("decor_draw","看一段激励视频，抽一次装扮",function(){S.skins.push(pick.id);S.skin=pick.id;save();toast("🎀 抽到「"+pick.name+"」，已换上")});
+        };
+      }
+      var open=$("openBtn");
+      if(open&&!$("blastRestockBtn")){
+        var rb=document.createElement("button");rb.className="btn ghost sm";rb.id="blastRestockBtn";
+        rb.style.cssText="width:100%;margin-top:7px;font-size:12px";rb.textContent="📦 库存告急？自愿看广告补货（演示）";
+        var restockHome=$("blastRestockHome");
+        rb.onclick=restockHome?restockHome.onclick:function(){toast("库存告急时，先看一眼库存明细")};
+        open.parentNode.insertBefore(rb,open.nextSibling);
+      }
+      var quit=$("quitBtn");
+      if(quit&&!$("blastReviveBtn")){
+        var vb=document.createElement("button");vb.className="btn ghost sm";vb.id="blastReviveBtn";
+        vb.style.cssText="width:100%;margin-top:7px;font-size:12px";vb.textContent="⏱ 自愿看广告续摊30秒（演示）";
+        vb.onclick=function(){
+          if(!$("play").classList.contains("on")){toast("开门后再续摊吧");return}
+          adClaim("revive_extend","看一段激励视频，续摊30秒",function(){G.duration=(G.duration||60)+30;toast("⏱ 烟火未散，再卖 30 秒")});
+        };
+        quit.parentNode.insertBefore(vb,quit.nextSibling);
+      }
+      // 七日灯火：每天首次进入自动计入，第7天给限定装扮
+      if(s.sign.last!==today()){
+        var y=new Date();y.setDate(y.getDate()-1);
+        var ys=y.getFullYear()+"-"+(y.getMonth()+1)+"-"+y.getDate();
+        s.sign.step=s.sign.last===ys?Math.min(7,s.sign.step+1):1;
+        s.sign.last=today();
+        var bonus=s.sign.step===7?80:s.sign.step*5;
+        S.coins+=bonus;
+        if(s.sign.step===7&&S.skins.indexOf("neon")<0)S.skins.push("neon");
+        toast("🔥 第 "+s.sign.step+" 天灯火 +"+bonus+" 金币"+(s.sign.step===7?" · 解锁霓虹夜肆":""));
+        save();
+      }
+      // 离线余温：每小时 2–5 元，最多囤 8 小时，次日上来先到账
+      if(s.offlineSettledDay!==today()){
+        var hrs=Math.min(8,Math.max(0,(Date.now()-s.offlineAt)/3600000));
+        var rate=2+Math.min(3,Math.floor((S.rep||3)/2));
+        var warm=Math.floor(hrs*rate);
+        if(warm>0){s.offlinePending=warm;S.coins+=warm;save()}
+        s.offlineAt=Date.now();s.offlineSettledDay=today();save();
+      }
+      if(s.offlinePending>0&&s.offlineShownDay!==today()){
+        s.offlineShownDay=today();save();
+        var pending=s.offlinePending;
+        setTimeout(function(){choiceModal("🌙","余温收益到账","你不在的时候，摊子余温还在：攒下 <b>"+pending+" 元</b>，最多囤 8 小时。",[
+          {label:"直接收下",sub:"不打扰，继续玩",run:function(){toast("🌙 "+pending+" 元已到账")}},
+          {label:"看广告翻倍（自愿）",sub:"演示版直接发放，不解锁任何内容",run:function(){adClaim("offline_double","离线余温翻倍",function(){S.coins+=pending;toast("🔥 余温翻倍 +"+pending+" 元")})}}
+        ],"没有倒计时，慢慢来就好")},420);
+      }
+    }
+    function bEveryThreeCustomers(){
+      if(!G||!$("play").classList.contains("on"))return;
+      if($("modal").classList.contains("on")||$("cookModal").classList.contains("on")||$("nDecision").classList.contains("on"))return;
+      var need=G.micro?1:3,k=G.served||0;
+      if(k<need||k%need!==0)return;
+      if(!G.blastEventAt)G.blastEventAt={};
+      if(G.blastEventAt[k])return;
+      G.blastEventAt[k]=1;
+      var pool=[
+        {em:"🧺",t:"邻摊借伞",x:"隔壁摊主递来一把伞，说今晚风大。",a:[{label:"接过来，请他一杯茶",sub:"心境+2",run:function(){hEmotionAdd(2);toast("☔ 人情味也是本钱")}},{label:"婉拒，专心出摊",sub:"收入+2",run:function(){G.bonusCoin=(G.bonusCoin||0)+2;toast("🪙 稳住节奏也是本事")}}]},
+        {em:"🎒",t:"学生多买一份",x:"放学路过的学生说要带一份给同桌。",a:[{label:"按原价出",sub:"收入+6",run:function(){G.bonusCoin=(G.bonusCoin||0)+6;toast("🎒 多卖一份，多一份底气")}},{label:"送一句加油",sub:"口碑+0.03",run:function(){S.rep=Math.min(5,S.rep+0.03);toast("🌱 好话不花钱，却值钱")}}]},
+        {em:"🌧",t:"一阵急雨",x:"雨点砸在棚上，客人开始往里挤。",a:[{label:"把座位让出来",sub:"客流+1，心境+1",run:function(){G.bonusTraffic=(G.bonusTraffic||0)+1;hEmotionAdd(1);toast("🌧 棚下多了一桌人")}},{label:"先护住食材",sub:"食材损耗-2",run:function(){G.ingredientCost=Math.max(0,(G.ingredientCost||0)-2);toast("🧺 保住食材，也保住明晚")}}]}
+      ];
+      var ev=pool[Math.floor(Math.random()*pool.length)];
+      clockPause(G);
+      choiceModal(ev.em,ev.t,ev.x,ev.a.map(function(c){return{label:c.label,sub:c.sub,run:function(){clockResume(G);c.run();save()}}}),"每 "+(G.micro?1:3)+" 位顾客一次微决策，5 秒内选完，选错不致死。");
+    }
+    function bResultCard(profit){
+      var s=bState(),res=$("result"),btn=$("nextDayBtn");
+      if(!res||!btn)return;
+      var card=ensureCard("blastResultCard",btn.parentNode,btn);
+      var top=s.rank.slice(0,5).map(function(r,i){return (i+1)+". 第"+r.day+"天 +"+r.profit+"元"}).join("　·　")||"还没有记录，今晚就是第一条";
+      card.innerHTML="<h2>🚀 今晚之后</h2>"+
+        "<div class='sub'>"+(profit>0?"巷尾张伯说：明晚还来，怕你不在。":"李婶把凳子留在摊边：明晚记得回来，日子会亮的。")+"</div>"+
+        "<div class='sub' style='margin-top:8px;font-size:10px'>📊 本机夜市榜："+top+"</div>"+
+        "<div class='sub' style='margin-top:8px;font-size:10px'>邀请口令 <b style='color:var(--gold)'>"+s.invite+"</b> · 只做社交，不奖励分享。</div>"+
+        "<div style='display:flex;gap:6px;margin-top:9px;flex-wrap:wrap'>"+
+        "<button class='btn sm' id='blastDoubleBtn'>🎬 收益翻倍（自愿）</button>"+
+        "<button class='btn sm ghost' id='blastInviteBtn'>📋 复制邀请口令</button></div>";
+      $("blastDoubleBtn").onclick=function(){
+        if(profit<=0){toast("今晚没盈利，就不拿广告放大啦");return}
+        adClaim("double_settle","看一段激励视频，本晚净利翻倍",function(){S.coins+=profit;toast("🔥 净利翻倍 +"+profit+" 元")});
+      };
+      $("blastInviteBtn").onclick=function(){cyCopyText("我在《城角夜市苑》摆摊，邀请口令 "+s.invite);toast("📋 邀请口令已复制，分享不奖励")};
+    }
+    function bWrap(){
+      var oldQuick=$("quickStartBtn").onclick;
+      $("quickStartBtn").onclick=function(){
+        var s=bState();
+        if(!S.firstBiteDone)s.tutorialArmed=1;
+        save();track("tutorial_arm");
+        if(oldQuick)oldQuick.call(this);
+        toast("⚡ 30秒微缩试摊已备好：3 位顾客 + 1 次火候");
+      };
+      var oldOpen=$("openBtn").onclick;
+      $("openBtn").onclick=function(){
+        dailyReset();var s=bState();
+        if(s.tickets<=0){
+          choiceModal("🎟️","今晚出摊券用完了","每天 0 点恢复 3 张；你还可以自愿看一段激励视频补 1 张（演示版直接发放）。",[
+            {label:"看广告补 1 张",sub:"自愿，只补体力不解锁内容",run:function(){adClaim("traffic_boost","补一张出摊券",function(){s.tickets++;toast("🎟️ 出摊券 +1")})}},
+            {label:"明早再来",sub:"不催、不逼、不熬夜",run:function(){toast("🌙 明晚见")}}
+          ],"今日已看 "+s.ad.count+"/8 次");return;
+        }
+        s.tickets--;save();track("round_start");
+        if(oldOpen)oldOpen.call(this);
+        if(G&&s.tutorialArmed&&!S.firstBiteDone){
+          G.micro=true;G.duration=Math.min(G.duration||60,30);s.tutorialArmed=0;save();
+          toast("🎓 新手试摊：30 秒 · 3 位顾客 · 完成送 50 金币");
+        }
+        track("round_enter");
+      };
+      var oldOpenCook=openCook;
+      openCook=function(){
+        if(oldOpenCook)oldOpenCook.apply(this,arguments);
+        if(!G||!cookTimer)return;
+        var rhythm={speed:2.6,name:"标准火候"};
+        if(G.foodKey==="kaochang"||G.foodKey==="zhachuan")rhythm={speed:3.4,name:"快火"};
+        else if(G.foodKey==="naicha"||G.foodKey==="bingjiuling")rhythm={speed:1.9,name:"慢熬"};
+        else if(G.foodKey==="malatang"||G.foodKey==="kaoyu")rhythm={speed:2.2,name:"双段"};
+        clearInterval(cookTimer);
+        cookTimer=setInterval(function(){cookPos+=cookDir*rhythm.speed;if(cookPos>=100){cookPos=100;cookDir=-1}if(cookPos<=0){cookPos=0;cookDir=1}$("marker").style.left=cookPos+"%"},16);
+        toast("🔥 火候节奏："+rhythm.name);
+      };
+      var oldRenderHome=renderHome;
+      renderHome=function(){if(oldRenderHome)oldRenderHome();bRenderHome()};
+      var oldEnd=endDay;
+      endDay=function(){
+        var s=bState(),completedDay=PLAT.scenes.yeshi.day||1,micro=!!(G&&G.micro);
+        if(oldEnd)oldEnd.call(this);
+        var profit=parseInt((($("resProfit").textContent)||"0").replace(/[^0-9\-]/g,""),10)||0;
+        s.rank.push({day:completedDay,profit:profit,at:today()});
+        s.rank.sort(function(a,b){return b.profit-a.profit});if(s.rank.length>10)s.rank.length=10;
+        if(completedDay%5===0){
+          var next=FOOD_ORDER.filter(function(k){return S.unlockedFoods.indexOf(k)<0})[0];
+          if(next){S.unlockedFoods.push(next);toast("🆕 每五日新小吃：「"+FOODS[next].name+"」已入菜单")}
+        }
+        if(micro&&!s.tutorialDone){s.tutorialDone=1;S.coins+=50;toast("🎖 入行纪念勋章 + 50 金币 · 微观首局完成")}
+        var tm=$("tomorrowText");
+        if(tm)tm.innerHTML="巷尾张伯说明晚还来，怕你不在。<br>"+(tm.innerHTML||"");
+        if(PLAT.shared.lastReport){
+          PLAT.shared.lastReport.shareText=(PLAT.shared.lastReport.shareText||"")+"\n邀请口令 "+s.invite+"（城角夜市苑）";
+        }
+        s.offlineAt=Date.now();s.offlinePending=0;
+        track(micro?"tutorial_end":"round_end");
+        save();
+        bResultCard(profit);
+      };
+      setInterval(bEveryThreeCustomers,400);
+      window.addEventListener("beforeunload",function(){try{var s=bState();s.offlineAt=Date.now();save()}catch(e){}});
+    }
+    bWrap();bState();save();
+    window.YESHI_BLAST={version:BV,state:bState,track:track,adClaim:adClaim};
   })();
   })();
 

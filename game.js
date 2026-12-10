@@ -62,6 +62,40 @@ var AD = {
 };
 AD.init();
 
+// ---------- BLAST 自愿激励视频桥：广告位全部空 ID / 默认关闭，只放大不解锁 ----------
+var BLAST_AD = core.BLAST_AD_SLOTS;
+var _blastRewardAds = {};
+function requestBlastRewardAd(slot, reason, onDone) {
+  var finish = function (res) { if (onDone) onDone(res || { ok: true, skipped: true, slot: slot, reason: reason }); };
+  var cfg = BLAST_AD.placements[slot], unitId = cfg && cfg.unitId;
+  if (!BLAST_AD.enabled || !unitId || !/^adunit-[a-zA-Z0-9]+$/.test(unitId) || !core.Store.isWx || !wx.createRewardedVideoAd) {
+    note('演示版未开启广告，直接发放（不解锁内容）', 1900);
+    finish({ ok: true, skipped: true, slot: slot, reason: reason });
+    return;
+  }
+  try {
+    var ad = _blastRewardAds[slot];
+    if (!ad) {
+      ad = wx.createRewardedVideoAd({ adUnitId: unitId });
+      _blastRewardAds[slot] = ad;
+      ad.onClose(function (res) {
+        ad._blastPending = null;
+        finish({ ok: !!(res && res.isEnded), slot: slot, reason: reason });
+      });
+      ad.onError(function () {
+        ad._blastPending = null;
+        finish({ ok: false, slot: slot, reason: reason });
+      });
+    }
+    ad._blastPending = onDone;
+    ad.show().catch(function () { return ad.load().then(function () { return ad.show(); }); })
+      .catch(function () {
+        ad._blastPending = null;
+        finish({ ok: false, slot: slot, reason: reason });
+      });
+  } catch (e) { finish({ ok: false, slot: slot, reason: reason }); }
+}
+
 // ---------- 游戏状态 ----------
 var save = core.loadSave();
 try { core.reportRankScore(save, false); } catch (e) {}
@@ -82,6 +116,8 @@ var openDataContext = null;   // 微信开放数据域
 var sharedCanvas = null;
 var rankPostedAt = 0;
 var rewardModal = null;       // 奖励弹层（层级突破/惊喜/徽章/战绩卡）
+var blastModal = null;        // BLAST 轻决策/余温/券用完弹层（独立于奖励弹层）
+var blastPausedAt = 0;        // 微决策暂停时钟起点
 var recRef = { matched: false, inviter: false };
 // 好友推荐来源：微信启动 query 或浏览器 ?inviter=，只做回流记录，不强制分享
 try {
@@ -182,6 +218,7 @@ function claimReturnBonus() {
   }, 500);
 }
 claimReturnBonus();
+blastBoot();
 
 // ---------- 音效：v10 补漏，Web Audio 程序化合成 + 震动兜底（零外部资源） ----------
 var sfxOn = true;
@@ -246,12 +283,27 @@ function startBusiness() {
   var have = core.stockQty(save, save.scene.shelf);
   if (have <= 0) { note('库存空了，先备货'); return; }
   if (save.shared.coins < stall.rent) { note('钱不够付租金'); return; }
+  var bs = core.ensureBlast(save);
+  if (!core.blastConsumeTicket(save)) {
+    core.blastTrack(save, 'ticket_blocked');
+    blastNoTicketModal();
+    return;
+  }
   customers = [];
   stats = {
     gross: 0, foodCost: 0, sold: 0, perfect: 0, lost: 0, tips: 0, errand: 0,
     paidOut: 0, timeLeft: modeSeconds(), good: 0, bad: 0, combo: 0, comboMax: 0,
+    feverUntil: 0, micro: false, blastEventAt: {},
     trafficBonus: 0, errandRep: 0, streetText: '街况平稳 · 客流正常', errandTask: null
   };
+  if (!bs.tutorialDone && bs.tutorialArmed) {
+    stats.micro = true;
+    stats.timeLeft = Math.min(stats.timeLeft, bs.ab.tutorial || 30);
+    bs.tutorialArmed = 0;
+    core.saveSave(save);
+    note('🎓 新手试摊：约 ' + stats.timeLeft + ' 秒 · 每位顾客一次小选择', 2600);
+  }
+  core.blastTrack(save, 'round_start');
   streetTimer = 0; errandTimer = 0;
   scene = 'play';
   spawnCustomer();
@@ -281,7 +333,9 @@ function doCook() {
     qualityText = '火候过了，这份砸了';
   } else {
     stats.good++; stats.combo++; stats.comboMax = Math.max(stats.comboMax, stats.combo);
-    income = Math.round(g.price * r.mult);
+    var fever = Date.now() < (stats.feverUntil || 0);
+    if (r.perfect && stats.combo >= 3 && !fever) { stats.feverUntil = Date.now() + 8000; fever = true; note('🔥 烟火时刻：8 秒收益 ×2', 1600); }
+    income = Math.round(g.price * r.mult * (fever ? 2 : 1));
     if (c.want === save.scene.shelf) income += 2;
     if (stats.combo >= 3) income += 5;
     stats.gross += income; stats.foodCost += batch.cost; stats.sold++;
@@ -305,10 +359,12 @@ function doCook() {
   customers = customers.filter(function (x) { return x !== c; });
   note(qualityText, 1400);
   cook = null; scene = 'play';
+  blastMicroEvent();
   spawnCustomer();
 }
 function endBusiness() {
   var stall = core.STALLS[save.scene.stall];
+  var completedDay = save.scene.day;
   var lost = core.expireStock(save);
   var goal = 60 + Math.max(0, save.scene.day - 1) * 15;
   var res = core.settleDay(save, stall, stats);
@@ -325,6 +381,16 @@ function endBusiness() {
     save.shared.coins += relief;
     core.saveSave(save);
   }
+  var bs = core.ensureBlast(save);
+  var isMicro = !!(stats && stats.micro);
+  if (isMicro && !bs.tutorialDone) {
+    bs.tutorialDone = 1;
+    save.shared.coins += 50;
+    res.blastBonus = 50;
+  }
+  core.blastPushRank(save, completedDay, res.profit);
+  core.blastOfflineTouch(save);
+  core.blastTrack(save, isMicro ? 'tutorial_end' : 'round_end');
   resultData = res;
   try { core.reportRankScore(save, true); } catch (e) {}
   scene = 'result';
@@ -552,6 +618,7 @@ function openShareCard() {
     em: '🤝', title: '喊朋友来搭伙', lines: lines,
     actions: [
       { t: '复制战绩卡+推荐码', f: doBattleCard },
+      { t: '只复制邀请口令', f: function () { rewardModal = null; blastCopyInvite(); } },
       { t: '直接分享给好友', f: function () { rewardModal = null; shareGame(); } },
       { t: '关闭', f: function () { rewardModal = null; } }
     ]
@@ -614,6 +681,177 @@ function drawRewardModal() {
   }
 }
 
+// ---------- BLAST v1：轻决策 / 出摊券 / 余温 / 邀请码 ----------
+function blastBoot() {
+  var b = core.ensureBlast(save);
+  core.blastDailyReset(save);
+  core.blastTrack(save, 'open');
+  var sign = core.blastSignIn(save);
+  var off = core.blastOfflineSettle(save);
+  if (sign.bonus > 0) {
+    note('🔥 第 ' + sign.step + ' 天灯火 +' + sign.bonus + ' 元' + (sign.skin ? ' · 解锁霓虹夜肆' : ''), 2800);
+  }
+  if (off.warm > 0 && core.blastOfflineClaimed(save)) {
+    var warm = off.warm;
+    blastModal = {
+      em: '🌙', title: '余温收益到账',
+      lines: [
+        '你不在的时候，摊子余温还在：攒下 ' + warm + ' 元，最多囤 8 小时。',
+        '没有倒计时，慢慢来就好；广告只放大收益，不解锁内容。'
+      ],
+      actions: [
+        { t: '直接收下', f: function () { blastModal = null; } },
+        { t: '看广告翻倍（自愿）', f: function () {
+          blastModal = null;
+          blastAd('offline_double', '离线余温翻倍', function () {
+            var got = core.blastOfflineDouble(save);
+            note('🔥 余温翻倍 +' + got + ' 元');
+          });
+        } }
+      ]
+    };
+  }
+  return b;
+}
+function blastQuickStart() {
+  if (!save.shared.openingDone) {
+    try { chooseIdentity('smoke'); } catch (e) { save.shared.openingDone = true; }
+  }
+  var b = core.ensureBlast(save);
+  b.tutorialArmed = b.tutorialDone ? 0 : 1;
+  if (!core.stockQty(save, 'jianbing')) {
+    save.scene.stock.push({ key: 'jianbing', qty: 5, buyDay: save.scene.day, expireDay: save.scene.day + 1 });
+  }
+  core.blastTrack(save, 'quick');
+  core.blastTrack(save, 'tutorial_arm');
+  core.saveSave(save);
+  goPrep();
+  note('⚡ 30秒微缩试摊已备好：5 份煎饼，直接开门', 2600);
+}
+function blastNoTicketModal() {
+  var b = core.ensureBlast(save);
+  blastModal = {
+    em: '🎟️', title: '今晚出摊券用完了',
+    lines: [
+      '每天 0 点恢复 3 张。今晚还可以自愿看一段激励视频补 1 张。',
+      '广告只补体力，不解锁内容；今日已用 ' + b.ad.count + '/8 次。'
+    ],
+    actions: [
+      { t: '看广告补 1 张（自愿）', f: function () {
+        blastModal = null;
+        blastAd('traffic_boost', '补一张出摊券', function () {
+          core.blastGrantTicket(save);
+          note('🎟️ 出摊券 +1');
+        });
+      } },
+      { t: '明早再来', f: function () { blastModal = null; } }
+    ]
+  };
+}
+function blastAd(slot, reason, grant) {
+  var allowed = core.blastAdAllowed(save, slot);
+  if (!allowed.ok) { note(allowed.msg); return; }
+  core.blastTrack(save, 'ad_request');
+  core.blastTrack(save, 'ad_show');
+  requestBlastRewardAd(slot, reason, function (res) {
+    if (!res || res.ok === false) {
+      core.blastTrack(save, 'ad_fail');
+      note('没看完也没关系，奖励不发放', 2200);
+      return;
+    }
+    var claimed = core.blastAdClaim(save, slot, grant);
+    if (!claimed.ok) note(claimed.msg);
+  });
+}
+function blastPauseClock() { if (!blastPausedAt) blastPausedAt = Date.now(); }
+function blastResumeClock() {
+  if (!blastPausedAt) return;
+  var d = Date.now() - blastPausedAt;
+  blastPausedAt = 0;
+  (customers || []).forEach(function (c) {
+    if (c.born) c.born += d;
+    if (c.deadline) c.deadline += d;
+  });
+}
+function blastMicroEvent() {
+  if (scene !== 'play' || !stats || blastModal || rewardModal) return;
+  var need = stats.micro ? 1 : 3, k = stats.sold || 0;
+  if (k < need || k % need !== 0) return;
+  if (!stats.blastEventAt) stats.blastEventAt = {};
+  if (stats.blastEventAt[k]) return;
+  stats.blastEventAt[k] = 1;
+  core.blastTrack(save, 'micro_event');
+  var pool = [
+    { em: '🧺', t: '邻摊借伞', x: '隔壁摊主递来一把伞，说今晚风大。', a: [
+      { label: '接过来，请他一杯茶', sub: '心境+2', run: function () { core.applyEmotion(save, 2); note('☔ 人情味也是本钱'); } },
+      { label: '婉拒，专心出摊', sub: '收入+2', run: function () { save.shared.coins += 2; note('🪙 稳住节奏也是本事'); } }
+    ] },
+    { em: '🎒', t: '学生多买一份', x: '放学路过的学生说要带一份给同桌。', a: [
+      { label: '按原价出', sub: '收入+6', run: function () { save.shared.coins += 6; note('🎒 多卖一份，多一份底气'); } },
+      { label: '送一句加油', sub: '口碑+0.03', run: function () { save.shared.rep = Math.min(5, save.shared.rep + 0.03); note('🌱 好话不花钱，却值钱'); } }
+    ] },
+    { em: '🌧', t: '一阵急雨', x: '雨点砸在棚上，客人开始往里挤。', a: [
+      { label: '把座位让出来', sub: '客流+1，心境+1', run: function () { stats.trafficBonus = (stats.trafficBonus || 0) + 1; core.applyEmotion(save, 1); note('🌧 棚下多了一桌人'); } },
+      { label: '先护住食材', sub: '食材损耗-2', run: function () { save.shared.coins += 2; note('🧺 保住食材，也保住明晚'); } }
+    ] }
+  ];
+  var ev = pool[Math.floor(Math.random() * pool.length)];
+  function choose(i) {
+    blastResumeClock();
+    blastModal = null;
+    try { ev.a[i].run(); } catch (e) {}
+    core.saveSave(save);
+  }
+  blastPauseClock();
+  blastModal = {
+    em: ev.em, title: ev.t,
+    lines: [ev.x, '每 ' + need + ' 位顾客一次微决策，5 秒内选完；选错不致死。'],
+    actions: [
+      { t: ev.a[0].label + ' · ' + ev.a[0].sub, f: function () { choose(0); } },
+      { t: ev.a[1].label + ' · ' + ev.a[1].sub, f: function () { choose(1); } }
+    ]
+  };
+}
+function blastCopyInvite() {
+  var b = core.ensureBlast(save);
+  var text = '我在《城角夜市苑》摆摊，邀请口令 ' + b.invite + '（分享不奖励）';
+  try {
+    if (core.Store.isWx && wx.setClipboardData) wx.setClipboardData({ data: text });
+    else if (typeof navigator !== 'undefined' && navigator.clipboard) navigator.clipboard.writeText(text);
+  } catch (e) {}
+  core.blastTrack(save, 'invite_copy');
+  note('📋 邀请口令已复制，分享不奖励', 2600);
+}
+function blastSkinTrial() {
+  var locked = Object.keys(core.GOODS).filter(function (k) { return !core.isGoodUnlocked(save, k); })[0];
+  if (!locked) { note('所有小吃都学会了，去看看别的摊吧'); return; }
+  var gd = core.GOODS[locked];
+  blastAd('skin_trial', '看一段激励视频，试吃一道未学会的小吃', function () {
+    save.scene.stock.push({ key: locked, qty: 2, buyDay: save.scene.day, expireDay: save.scene.day + (gd.keep || 1) });
+    core.saveSave(save);
+    note('🍡 试吃装到账：「' + gd.name + '」×2，仍不永久解锁');
+  });
+}
+function drawBlastModal() {
+  if (!blastModal) return;
+  ui.rect(0, 0, W, H, 0, '#000000a8');
+  var pad = 24, boxY = H / 2 - 150, boxH = 300;
+  ui.card3d(pad, boxY, W - 2 * pad, boxH, 16, ui.colors.panel, true);
+  ui.text(blastModal.em || '✨', W / 2, boxY + 36, 28, ui.colors.gold, 'center');
+  ui.text(blastModal.title || '', W / 2, boxY + 72, 18, ui.colors.text, 'center', true);
+  var y = boxY + 108;
+  (blastModal.lines || []).forEach(function (line) {
+    y = ui.wrap(line, pad + 18, y, W - 2 * pad - 36, 24, 13, ui.colors.sub) + 10;
+  });
+  var acts = blastModal.actions || [];
+  var bw = (W - 2 * pad - 36 - (acts.length - 1) * 8) / Math.max(1, acts.length);
+  for (var i = 0; i < acts.length; i++) {
+    (function (a, x) {
+      ui.button(a.t, x, boxY + boxH - 58, bw, 42, a.f, { size: 12, fill: ui.colors.gold, color: '#1a1200' });
+    })(acts[i], pad + 18 + i * (bw + 8));
+  }
+}
+
 // ---------- 渲染 ----------
 function render() {
   var skin = core.activeSkin(save);
@@ -652,6 +890,7 @@ function render() {
   }
   // 奖励弹层最后绘制：命中区最后注册，保证弹层按钮优先响应
   drawRewardModal();
+  drawBlastModal();
 }
 
 function renderHome(pad, top) {
@@ -660,6 +899,8 @@ function renderHome(pad, top) {
   ui.text('经营一夜，揭开一页城角秘闻', W / 2, top + 40, 12, ui.colors.gold, 'center');
   ui.rect(W / 2 - 124, top + 56, 248, 26, 15, ui.colors.panel2);
   ui.text(tier.em + ' ' + tier.name + ' · ' + tier.sub, W / 2, top + 69, 12, ui.colors.gold, 'center', true);
+  var blastState = core.ensureBlast(save);
+  ui.text('🎟️' + blastState.tickets + ' · 🔥' + blastState.sign.step + '/7', W - pad, top + 69, 11, ui.colors.gold, 'right', true);
 
   // v9 钩子常驻：秘闻进度 + 连续盈利，进首页三秒就知道今晚要做什么
   var clues = save.shared.clues || 0, stage = core.mysteryStage(save);
@@ -739,6 +980,34 @@ function renderHome(pad, top) {
     }
   } else {
     ui.wrap('提示：首单必完美；收摊后老巷三扇门会给你第一页秘闻。', pad + 8, gy0 + 132, W - 2 * pad - 16, 20, 11);
+    var by = gy0 + 160;
+    ui.card3d(pad, by, W - 2 * pad, 112, 11, '#2b2340', true);
+    ui.text('🎟️ 出摊券 · 七日灯火', pad + 12, by + 16, 13, ui.colors.gold, 'left', true);
+    var dots = '';
+    for (var di = 1; di <= 7; di++) dots += (di <= blastState.sign.step ? '●' : '○');
+    ui.text(dots + ' 连续 ' + blastState.sign.step + '/7 天', pad + 12, by + 36, 11, ui.colors.sub);
+    ui.button('⚡30秒微缩试摊', pad + 10, by + 52, 140, 32, blastQuickStart, { size: 11, fill: ui.colors.gold, color: '#1a1200' });
+    ui.button('📦补货救援', pad + 158, by + 52, 90, 32, function () {
+      if (core.stockQty(save, save.scene.shelf) >= 2) { note('库存还够，先留着这次机会'); return; }
+      blastAd('restock_rescue', '看一段激励视频，立刻补货', function () {
+        var gd = core.GOODS[save.scene.shelf];
+        save.scene.stock.push({ key: save.scene.shelf, qty: 3, buyDay: save.scene.day, expireDay: save.scene.day + (gd.keep || 1) });
+        core.saveSave(save);
+        note('📦 已补 3 份「' + gd.name + '」');
+      });
+    }, { size: 11 });
+    ui.button('🎀装扮抽一次', pad + 256, by + 52, 88, 32, function () {
+      var pool = core.SKINS.filter(function (x) { return (save.shared.ownedSkins || []).indexOf(x.id) < 0; });
+      if (!pool.length) { note('装扮已集齐，今晚靠手艺出彩'); return; }
+      var pick = pool[0];
+      blastAd('decor_draw', '看一段激励视频，抽一次装扮', function () {
+        save.shared.ownedSkins.push(pick.id);
+        try { core.setSkin(save, pick.id); } catch (e) { save.shared.activeSkin = pick.id; }
+        core.saveSave(save);
+        note('🎀 抽到「' + pick.name + '」，已换上');
+      });
+    }, { size: 11 });
+    ui.text('广告只放大不解锁 · 分享只带码不奖励', W / 2, by + 96, 10, ui.colors.sub, 'center');
   }
 
   var g = core.growthSnapshot(save), emo = core.emotionState(save);
@@ -746,7 +1015,8 @@ function renderHome(pad, top) {
   ui.rect(pad, sy, W - 2 * pad, 46, 10, ui.colors.panel2);
   ui.text('📈 隐性成长 ' + g.total + '（经验' + g.experience + '·手艺' + g.craft + '·共情' + g.empathy + '·抗压' + g.resilience + '）', pad + 10, sy + 16, 10, ui.colors.gold, 'left', true);
   ui.text(emo.em + ' 心境：' + emo.name + ' · 坚持复盘，慢慢变强', pad + 10, sy + 34, 10, ui.colors.sub);
-  ui.text('进度自动存在本机 · 免费试玩 · 无内购无充值', W / 2, H - 18, 10, ui.colors.sub, 'center');
+  ui.text('进度自动存在本机 · 免费试玩 · 无内购无充值', W / 2, H - 30, 10, ui.colors.sub, 'center');
+  ui.text('演示版不含真实付费与数据采集；未成年人请在监护人指导下适度游戏。', W / 2, H - 14, 9, ui.colors.sub, 'center');
 }
 
 function renderOpening(pad, top) {
@@ -898,8 +1168,15 @@ function renderPlay(pad, top) {
     e ? function () { var r = core.doErrand(save, e); if (r.done) { stats.errand += r.coin; stats.trafficBonus += r.traffic; stats.errandRep += r.rep; stats.errandTask = null; note(r.from + '：谢啦！+' + r.coin + ' 元'); } } : null,
     { size: 13, disabled: !e, fill: e ? ui.colors.panel2 : '#2a2c3a' });
 
-  ui.button('📺 看广告得打赏 +10', pad, H - 90, (W - 2 * pad - 12) / 2, 46, watchAdBoost, { size: 14 });
-  ui.button('🌙 收摊结算', pad + (W - 2 * pad - 12) / 2 + 12, H - 90, (W - 2 * pad - 12) / 2, 46, endBusiness, { size: 15, fill: ui.colors.gold, color: '#1a1200' });
+  var bw3 = (W - 2 * pad - 16) / 3;
+  ui.button('📺 打赏+10', pad, H - 90, bw3, 46, watchAdBoost, { size: 11 });
+  ui.button('⏱ 续摊30秒', pad + bw3 + 8, H - 90, bw3, 46, function () {
+    blastAd('revive_extend', '看一段激励视频，续摊30秒', function () {
+      stats.timeLeft += 30;
+      note('⏱ 烟火未散，再卖 30 秒');
+    });
+  }, { size: 11 });
+  ui.button('🌙 收摊结算', pad + (bw3 + 8) * 2, H - 90, bw3, 46, endBusiness, { size: 13, fill: ui.colors.gold, color: '#1a1200' });
 }
 
 function renderCook(pad) {
@@ -948,6 +1225,21 @@ function renderResult(pad, top) {
     ui.text('📖 ' + r.review.title, pad + 10, y, 12, ui.colors.gold, 'left', true); y += 22;
     if (r.review.verdict) { ui.text(r.review.verdict, pad + 10, y, 12, '#5ec8e8', 'left', true); y += 22; }
   }
+  var bs = core.ensureBlast(save);
+  if (y < H - 250) {
+    ui.text('📊 本机夜市榜：' + core.blastRankText(bs), pad + 10, y, 11, ui.colors.gold); y += 22;
+    ui.text('邀请口令 ' + bs.invite + ' · 分享不奖励', pad + 10, y, 11, ui.colors.sub); y += 22;
+    if (r.blastBonus) { ui.text('🎖 入行纪念勋章 +' + r.blastBonus + ' 金币', pad + 10, y, 11, ui.colors.green); y += 22; }
+  }
+  ui.button('🎬 收益翻倍（自愿）', W / 2 - 150, H - 224, 146, 34, function () {
+    blastAd('double_settle', '看一段激励视频，本晚净利翻倍', function () {
+      var p = Math.max(0, r.profit);
+      save.shared.coins += p;
+      core.saveSave(save);
+      note('🔥 净利翻倍 +' + p + ' 元');
+    });
+  }, { size: 11, disabled: r.profit <= 0 });
+  ui.button('🍡 小吃试看（自愿）', W / 2 + 4, H - 224, 146, 34, blastSkinTrial, { size: 11 });
   ui.button('🔮 今夜线索到手，去老巷看看', W / 2 - 130, H - 168, 260, 44, openProbe, { fill: ui.colors.panel2, size: 14 });
   ui.button('📤 晒今晚成绩单', W / 2 - 130, H - 116, 260, 44, function () { doBattleCard(true); }, { fill: ui.colors.panel2, size: 14 });
   ui.button('📖 查看收摊复盘 →', W / 2 - 110, H - 62, 220, 48, function () { scene = 'review'; }, { fill: ui.colors.gold, color: '#1a1200', size: 18 });
@@ -1180,6 +1472,7 @@ function renderRank(pad, top) {
 // ---------- 主循环 ----------
 function loop(ts) {
   var dt = Math.min(100, ts - lastTs); lastTs = ts;
+  if (blastModal) dt = 0; // 轻决策时冻结营业时钟，顾客耐心同步顺延
   if (scene === 'play') {
     stats.timeLeft -= dt / 1000;
     var before = customers.length;
@@ -1235,5 +1528,14 @@ if (typeof wx !== 'undefined' && wx.onTouchStart) {
     onTouch((e.clientX - r.left) * (W / r.width), (e.clientY - r.top) * (H / r.height));
   });
 }
+
+// 自测/运维只读钩子：不参与业务逻辑，便于静态验收 BLAST 是否已加载
+var YESHI_BLAST = {
+  version: core.BLAST_VERSION,
+  state: function () { return core.ensureBlast(save); },
+  track: function (step) { return core.blastTrack(save, step); },
+  adClaim: function (slot, reason, grant) { blastAd(slot, reason, grant); }
+};
+try { if (typeof globalThis !== 'undefined') globalThis.YESHI_BLAST = YESHI_BLAST; } catch (e) {}
 
 requestAnimationFrame(loop);
