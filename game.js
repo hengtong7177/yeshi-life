@@ -560,7 +560,7 @@ function doCloudCopy() {
   if (!cloudCode) cloudCode = core.exportCloud(save);
   try {
     if (typeof wx !== 'undefined' && wx.setClipboardData) wx.setClipboardData({ data: cloudCode });
-    else if (typeof navigator !== 'undefined' && navigator.clipboard) navigator.clipboard.writeText(cloudCode);
+    else if (typeof navigator !== 'undefined' && navigator.clipboard) { try { navigator.clipboard.writeText(cloudCode).catch(function () {}); } catch (e) {} }
     note('存档码已复制，可粘贴到另一台设备');
   } catch (e) { note('复制失败，请在操作卡中查看存档码说明'); }
 }
@@ -607,7 +607,7 @@ function doBattleCard(fromResult) {
   } catch (e) {}
   try {
     if (typeof wx !== 'undefined' && wx.setClipboardData) wx.setClipboardData({ data: card });
-    else if (typeof navigator !== 'undefined' && navigator.clipboard) navigator.clipboard.writeText(card);
+    else if (typeof navigator !== 'undefined' && navigator.clipboard) { try { navigator.clipboard.writeText(card).catch(function () {}); } catch (e) {} }
     note('战绩海报已复制 · 含今夜最佳时刻，可自愿发朋友圈', 2600);
   } catch (e) { note('复制失败，可在操作卡中查看'); }
   beep('coin');
@@ -834,7 +834,7 @@ function blastCopyInvite() {
   var text = '我在《城角夜市苑》摆摊，邀请口令 ' + b.invite + '（分享不奖励）';
   try {
     if (core.Store.isWx && wx.setClipboardData) wx.setClipboardData({ data: text });
-    else if (typeof navigator !== 'undefined' && navigator.clipboard) navigator.clipboard.writeText(text);
+    else if (typeof navigator !== 'undefined' && navigator.clipboard) { try { navigator.clipboard.writeText(text).catch(function () {}); } catch (e) {} }
   } catch (e) {}
   core.blastTrack(save, 'invite_copy');
   note('📋 邀请口令已复制，分享不奖励', 2600);
@@ -1503,7 +1503,7 @@ function loop(ts) {
     try { to(); } catch (e) { blastModal = null; }
   }
   if (blastModal) dt = 0; // 轻决策时冻结营业时钟，顾客耐心同步顺延
-  if (scene === 'play') {
+  if (scene === 'play' && stats) {
     stats.timeLeft -= dt / 1000;
     var before = customers.length;
     customers = customers.filter(function (c) { return c.deadline > Date.now(); });
