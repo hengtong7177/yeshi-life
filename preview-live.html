@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>城角夜市苑 · 小游戏版在线预览</title>
+<style>html,body{margin:0;background:#0a0a14;overflow:hidden;height:100%;display:flex;justify-content:center;align-items:center}canvas{touch-action:none;box-shadow:0 0 24px #000}</style>
+</head><body>
+<script>
+// 在线预览壳：动态加载同目录的 BLAST 版模块（config/ui/core/game），永远与线上发布包一致。
+// 文件名不用下划线开头，避免 GitHub Pages 的 Jekyll 忽略下划线文件导致 404。
+window.__mods = {};
+window.__fetched = {};
+function require(p){
+  var name = p.replace(/^\.\//,'').replace(/\.js$/,'');
+  if (window.__mods[name]) return window.__mods[name].exports;
+  var src = window.__fetched[name];
+  if (!src) throw new Error('module not found: ' + name);
+  var mod = { exports: {} }; window.__mods[name] = mod;
+  new Function('require','module','exports', src)(require, mod, mod.exports);
+  return mod.exports;
+}
+function load(primary, alt) {
+  return fetch(primary).then(function (r) {
+    if (r.ok) return r.text();
+    return fetch(alt).then(function (r2) {
+      if (!r2.ok) throw new Error('load fail: ' + primary + ' / ' + alt);
+      return r2.text();
+    });
+  });
+}
+Promise.all([
+  load('config.js', 'js/config.js'),
+  load('ui.js', 'js/ui.js'),
+  load('core.js', 'js/core.js'),
+  load('game.js', 'game.js')
+]).then(function (t) {
+  window.__fetched.config = t[0];
+  window.__fetched['js/config'] = t[0];
+  window.__fetched['js/ui'] = t[1];
+  window.__fetched['js/core'] = t[2];
+  new Function(t[3])();
+}).catch(function (e) {
+  document.body.innerHTML = '<pre style="color:#ff8080;padding:24px;font:14px monospace">小游戏加载失败：' + e.message + '\n请确认 config.js / ui.js / core.js / game.js 与本页面同目录（或 js/ 子目录）。</pre>';
+});
+</script>
+</body></html>
