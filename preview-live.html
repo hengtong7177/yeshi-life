@@ -18,21 +18,34 @@ function require(p){
   return mod.exports;
 }
 // 带时间戳 + no-store，避免浏览器/CDN 复用旧缓存导致 game.js 与 ui.js 版本错配
+// 首次在线加载成功后写入 localStorage；断网或 CDN 抖动时用已缓存源码继续运行。
 var BUST = '_t=' + Date.now();
-function fetchText(url) {
+var CACHE_KEY = 'yeshi_live_mod_cache_v1';
+function readCache(name) {
+  try { return (JSON.parse(localStorage.getItem(CACHE_KEY) || '{}'))[name] || ''; } catch (e) { return ''; }
+}
+function writeCache(name, text) {
+  try {
+    var c = JSON.parse(localStorage.getItem(CACHE_KEY) || '{}');
+    c[name] = text; localStorage.setItem(CACHE_KEY, JSON.stringify(c));
+  } catch (e) {}
+}
+function fetchText(url, name) {
   return fetch(url + (url.indexOf('?') >= 0 ? '&' : '?') + BUST, { cache: 'no-store' }).then(function (r) {
     if (!r.ok) throw new Error('load fail: ' + url + ' (' + r.status + ')');
     return r.text();
-  });
+  }).then(function (text) { if (name) writeCache(name, text); return text; });
 }
-function load(primary, alt) {
-  return fetchText(primary).catch(function () { return fetchText(alt); });
+function load(primary, alt, name) {
+  var cached = readCache(name);
+  return fetchText(primary, name).catch(function () { return fetchText(alt, name); })
+    .catch(function (e) { if (cached) return cached; throw e; });
 }
 Promise.all([
-  load('config.js', 'js/config.js'),
-  load('ui.js', 'js/ui.js'),
-  load('core.js', 'js/core.js'),
-  load('game.js', 'game.js')
+  load('config.js', 'js/config.js', 'config'),
+  load('ui.js', 'js/ui.js', 'ui'),
+  load('core.js', 'js/core.js', 'core'),
+  load('game.js', 'game.js', 'game')
 ]).then(function (t) {
   window.__fetched.config = t[0];
   window.__fetched['js/config'] = t[0];

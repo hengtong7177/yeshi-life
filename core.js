@@ -946,6 +946,13 @@ function flowModifier(save) {
 function cookTolerance(save) {
   return Math.min(0.10, (growthSnapshot(save).craft || 0) * 0.002);
 }
+// P2 显性手艺段位：把隐形 craft 数值变成玩家看得懂的三档段位与金区加成
+function craftRank(save) {
+  var c = Math.round((growthSnapshot(save).craft || 0));
+  if (c >= 40) return { name: '老师傅', em: '👨‍🍳', sub: '金区窗口 +10%', bonus: Math.min(10, Math.round(c * 0.2)) };
+  if (c >= 15) return { name: '掌勺', em: '🥄', sub: '金区窗口 +' + Math.min(9, Math.round(c * 0.2)) + '%', bonus: Math.min(9, Math.round(c * 0.2)) };
+  return { name: '白案学徒', em: '📋', sub: '金区窗口 +' + Math.round(c * 0.2) + '%', bonus: Math.round(c * 0.2) };
+}
 // 每日固定事件：正负强制对冲（2–4件，至少1正面+1负面）
 function rollHumanEvents(save) {
   var good = HUMAN_EVENTS.filter(function (e) { return e.kind === 'good'; });
@@ -1346,20 +1353,6 @@ function blastDailyReset(save) {
   if (b.ad.day !== key) { b.ad.day = key; b.ad.count = 0; b.ad.claimed = {}; }
   return b;
 }
-function blastTrack(save, step) {
-  var b = ensureBlast(save); if (!step) return b.funnel;
-  b.funnel[step] = (Number(b.funnel[step]) || 0) + 1;
-  saveSave(save); return b.funnel;
-}
-function blastConsumeTicket(save) {
-  var b = blastDailyReset(save);
-  if (b.tickets <= 0) return false;
-  b.tickets--; saveSave(save); return true;
-}
-function blastGrantTicket(save) {
-  var b = blastDailyReset(save);
-  b.tickets = Math.min(99, b.tickets + 1); saveSave(save); return b.tickets;
-}
 function blastSignIn(save) {
   var b = blastDailyReset(save), key = todayKey();
   var out = { step: b.sign.step, bonus: 0, skin: '' };
@@ -1416,6 +1409,20 @@ function blastPushRank(save, day, profit) {
   if (b.rank.length > 10) b.rank.length = 10;
   saveSave(save); return b.rank;
 }
+function blastTrack(save, step) {
+  var b = ensureBlast(save); if (!step) return b.funnel;
+  b.funnel[step] = (Number(b.funnel[step]) || 0) + 1;
+  saveSave(save); return b.funnel;
+}
+function blastConsumeTicket(save) {
+  var b = blastDailyReset(save);
+  if (b.tickets <= 0) return false;
+  b.tickets--; saveSave(save); return true;
+}
+function blastGrantTicket(save) {
+  var b = blastDailyReset(save);
+  b.tickets = Math.min(99, b.tickets + 1); saveSave(save); return b.tickets;
+}
 function blastAdAllowed(save, slot) {
   var b = blastDailyReset(save), cfg = BLAST_AD_SLOTS.placements[slot], hour = new Date().getHours();
   if (!cfg) return { ok: false, msg: '广告位不存在' };
@@ -1458,6 +1465,26 @@ function blastNextHook(save) {
   var d = save && save.scene ? save.scene.day : 1;
   return NEXT_HOOKS[(Math.max(1, d) - 1) % NEXT_HOOKS.length];
 }
+// P2 颠锅王：只从既有漏斗与纪录派生，不新增存档字段、不发奖励
+function wokKing(save) {
+  var f = (ensureBlast(save).funnel) || {};
+  var wok = Math.max(0, Number(f.wok_qi) || 0);
+  var combo = Math.max(0, Number(save && save.shared && save.shared.bestCombo) || 0);
+  if (wok >= 5 || combo >= 8) return { name: '颠锅王', em: '🏆', sub: '三连金 ' + wok + ' 次 · 最高连击 ×' + combo, unlocked: true, wok: wok, combo: combo };
+  if (wok >= 2 || combo >= 4) return { name: '掌火候', em: '🥄', sub: '三连金 ' + wok + ' 次 · 最高连击 ×' + combo, unlocked: true, wok: wok, combo: combo };
+  return { name: '守摊新人', em: '📋', sub: '三连金 ' + wok + ' 次 · 最高连击 ×' + combo, unlocked: false, wok: wok, combo: combo };
+}
+// 五项关键埋点验收摘要：开服/开局/收摊/锅气/海报，不上传、不联网
+function blastFive(save) {
+  var f = (ensureBlast(save).funnel) || {};
+  return {
+    open: Number(f.open) || 0,
+    round_start: Number(f.round_start) || 0,
+    night_done: Number(f.night_done) || 0,
+    wok_qi: Number(f.wok_qi) || 0,
+    poster_make: Number(f.poster_make) || 0
+  };
+}
 
 module.exports = {
   Store: Store, todayKey: todayKey, DEF_SHARED: DEF_SHARED, defaultSave: defaultSave, loadSave: loadSave, saveSave: saveSave,
@@ -1498,5 +1525,7 @@ module.exports = {
   blastOfflineDouble: blastOfflineDouble, blastOfflineTouch: blastOfflineTouch,
   blastRankText: blastRankText, blastPushRank: blastPushRank,
   blastAdAllowed: blastAdAllowed, blastAdClaim: blastAdClaim,
-  blastHighlight: blastHighlight, blastNextHook: blastNextHook
+  blastHighlight: blastHighlight, blastNextHook: blastNextHook,
+  wokKing: wokKing, blastFive: blastFive,
+  craftRank: craftRank
 };

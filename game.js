@@ -99,8 +99,14 @@ function requestBlastRewardAd(slot, reason, onDone) {
 // ---------- 游戏状态 ----------
 var save = core.loadSave();
 try { core.reportRankScore(save, false); } catch (e) {}
-// v9：首次进入先做身份选择（无注册/无授权），老档直达首页
-var scene = save.shared.openingDone ? 'home' : 'opening'; // opening | home | prep | play | cook | result | probe | city | codex | album | daily | cloud | rank | skin
+// P1 首屏极简：新用户不再三选一，静默授予"烟火守摊人"直接进首页；身份三选一后置到第 3 晚转职
+if (!save.shared.openingDone) {
+  save.shared.identity = save.shared.identity || 'smoke';
+  save.shared.openingDone = true;
+  core.addClue(save, 1);
+  core.saveSave(save);
+}
+var scene = 'home'; // 首屏直达经营，不再被四屏文字拦住（opening 场景保留为第 3 晚转职入口）
 var homeMore = false;
 var nearMiss = null;
 var prevScene = 'home';       // 子页面返回目标
@@ -119,6 +125,9 @@ var rewardModal = null;       // 奖励弹层（层级突破/惊喜/徽章/战�
 var blastModal = null;        // BLAST 轻决策/余温/券用完弹层（独立于奖励弹层）
 var blastPausedAt = 0;        // 微决策暂停时钟起点
 var nextHookText = '';        // ③ 次日悬念钩：按日期渲染的老巷后续短句（纯展示）
+var wokFxUntil = 0;           // P1：锅气冲天全屏火焰演出截止时间戳
+var firstPerfectFx = 0;       // P1：首单完美"摊灯全亮"演出截止时间戳
+var posterCard = null;        // P2：9:16 战绩海报快照（截图即可分享，无分享奖励）
 var recRef = { matched: false, inviter: false };
 // 好友推荐来源：微信启动 query 或浏览器 ?inviter=，只做回流记录，不强制分享
 try {
@@ -313,37 +322,62 @@ function spawnCustomer() {
   if (customers.length >= 4) return;
   customers.push(core.makeCustomer(15000, Date.now(), save));
 }
+var COOK_STAGES = ['起锅', '翻锅', '出锅'];
 function openCook(c) {
   if (c.served) return;
   c.served = true;
-  cook = { pos: 0, dir: 1, customer: c, speed: 2.4 };
+  // P1 三段连打：每段独立判定，第 3 段才结算入账
+  cook = { pos: 0, dir: 1, customer: c, speed: 2.4, stage: 0, hits: [] };
   scene = 'cook';
 }
 function doCook() {
   if (!cook) return;
   var c = cook.customer;
-  // v9 首单保护：第一晚第一份必完美，避免新用户第一口就吃到挫败
   var protectedFirst = save.scene.day === 1 && stats.sold === 0 && !(save.shared.bestCombo || 0);
+  // 逐段判定：首单保护时三段全判金区，让新用户第一晚必吃一次"锅气冲天"
   var r = protectedFirst ? core.judgeCook(50, 5, 10) : core.judgeCook(cook.pos, save.shared.rep, core.cookTolerance(save) * 100);
+  cook.hits.push(r);
+  cook.stage++;
+  // 前两段只给反馈、重置指针，不结算不扣库存——操作即时可解，短视频看得到"三次点击"
+  if (cook.stage < 3) {
+    cook.pos = 0; cook.dir = 1;
+    beep(r.perfect ? 'perfect' : 'coin');
+    note(COOK_STAGES[cook.stage - 1] + ' · ' + (r.perfect ? '金区！' : (r.quality === 'fail' ? '偏了，下段找回来' : '稳住')), 800);
+    return;
+  }
+  // 第 3 段：综合三段结果
+  var golds = cook.hits.filter(function (h) { return h.perfect; }).length;
+  var fails = cook.hits.filter(function (h) { return h.quality === 'fail'; }).length;
+  var wokQi = golds >= 3;                       // 锅气冲天：三连金 ×3
+  var finalPerfect = wokQi || (golds >= 2 && fails === 0);
+  var mult = wokQi ? 3 : (finalPerfect ? 1.35 : (fails >= 2 ? 0.7 : 1));
   var g = core.GOODS[save.scene.shelf];
   var batch = core.consumeStock(save, save.scene.shelf);
   if (!batch) { note('没货了'); scene = 'play'; cook = null; return; }
   var income = 0, qualityText = '';
-  if (r.quality === 'fail') {
+  if (fails >= 2) {
     stats.bad++; stats.combo = 0;
-    qualityText = '火候过了，这份砸了';
+    qualityText = '三段砸了两段：火候没跟住，这份砸了';
   } else {
+    var r = { quality: 'good', perfect: finalPerfect, mult: mult };
     stats.good++; stats.combo++; stats.comboMax = Math.max(stats.comboMax, stats.combo);
     var fever = Date.now() < (stats.feverUntil || 0);
-    if (r.perfect && stats.combo >= 3 && !fever) { stats.feverUntil = Date.now() + 8000; fever = true; note('🔥 烟火时刻：8 秒收益 ×2', 1600); }
+    // P1 烟火时刻下放：连击 2 即触发、10 秒，第一晚必体验一次 ×2（锅气冲天已 ×3 时不再叠加）
+    if (!wokQi && r.perfect && stats.combo >= 2 && !fever) { stats.feverUntil = Date.now() + 10000; fever = true; note('🔥 烟火时刻：10 秒收益 ×2', 1600); }
     income = Math.round(g.price * r.mult * (fever ? 2 : 1));
     if (c.want === save.scene.shelf) income += 2;
     if (stats.combo >= 3) income += 5;
     stats.gross += income; stats.foodCost += batch.cost; stats.sold++;
     if (r.perfect) stats.perfect++;
-    // CY3：销售收入在成交时已实时入账，计入 paidOut，收摊结算只补差额，避免重复入账
     save.shared.coins += income; stats.paidOut = (stats.paidOut || 0) + income;
-    qualityText = (protectedFirst ? '开张大吉·完美出锅 +' : (r.perfect ? '完美出锅 +' : '出锅 +')) + income;
+    if (wokQi) {
+      wokFxUntil = Date.now() + 900;
+      core.blastTrack(save, 'wok_qi');
+      qualityText = '🔥 锅气冲天！三连金 ×3 +' + income + ' —— 这家伙是练过的';
+    } else {
+      qualityText = (protectedFirst ? '开张大吉·完美出锅 +' : (r.perfect ? '完美出锅 +' : '出锅 +')) + income;
+      if (protectedFirst) firstPerfectFx = Date.now() + 1000; // 首单完美：摊灯全亮演出
+    }
     if (c.want === save.scene.shelf) qualityText += ' · 正合口味';
     if (stats.combo >= 3) qualityText += ' · 连击×' + stats.combo;
     if (c.rare && c.bonus > 0) {
@@ -355,10 +389,10 @@ function doCook() {
       if (bond) qualityText += ' · ' + bond.name + '成为朋友';
       else qualityText += ' · ' + c.regular.name + '常来了';
     }
-    beep(r.perfect || protectedFirst ? 'perfect' : 'coin');
+    beep(r.perfect ? 'perfect' : 'coin');
   }
   customers = customers.filter(function (x) { return x !== c; });
-  note(qualityText, 1400);
+  note(qualityText, 2200);
   cook = null; scene = 'play';
   blastMicroEvent();
   spawnCustomer();
@@ -370,7 +404,16 @@ function endBusiness() {
   var goal = 60 + Math.max(0, save.scene.day - 1) * 15;
   var res = core.settleDay(save, stall, stats);
   res.expired = lost;
-  // v9 差一点：目标没达成时给出明确缺口，制造"再来一晚"的未完成感
+  // P1 失败归因：把亏损具体化到"火候"，给玩家可执行的补回建议，而非只报数字
+  if ((stats.bad || 0) > 0) {
+    res.chefVerdict = '今晚砸在火候上 ' + stats.bad + ' 份，不是运气——明晚三段稳住绿区就能补回约 ' + (stats.bad * 14) + ' 元';
+  } else if ((stats.lost || 0) >= 2) {
+    res.chefVerdict = '今晚走人 ' + stats.lost + ' 位，备货别贪多：少进一份、快出一份，客流就跟上了';
+  } else if (res.profit >= 0) {
+    res.chefVerdict = '火候稳、客没走，这套节奏明晚继续就行';
+  }
+  core.blastTrack(save, 'night_done');
+  // v9 差一点：目标没达成时给出明确缺口，制造“再来一晚”的未完成感
   nearMiss = res.profit < goal ? { gap: goal - res.profit, goal: goal } : null;
   res.nearMiss = nearMiss;
   // v10.5 新手正向体验：首局补足到至少 +5（必盈），第2局兜底到 -5，第3局起不再补
@@ -421,17 +464,21 @@ function doJunk() {
 }
 function doRelief() {
   var key = todayKey();
-  if (save.scene.day > 3 || save.shared.coins >= 60 || save.shared.reliefDay === key) { note('救济只给开头最难的前几天'); return; }
-  save.shared.reliefDay = key; save.shared.coins += 80;
-  core.saveSave(save); note('街坊凑了救急钱 +80 元');
+  // P1 兜底降速：从"随时可领"改为每 3 晚一次，让"钱不够"重新是需要动脑的局面
+  var last = Number(save.shared.reliefDay) || 0;
+  if (save.scene.day > 3 || save.shared.coins >= 60 || (save.scene.day - last) < 3) {
+    note(last ? ('街坊说：过几晚再来（每 3 晚一次）') : '救济只给开头最难的前几天'); return;
+  }
+  save.shared.reliefDay = save.scene.day; save.shared.coins += 80;
+  core.saveSave(save); note('街坊凑了救急钱 +80 元（每 3 晚一次）');
 }
 function doLoan() {
   var key = todayKey();
   if ((save.scene.debt || 0) > 0) { note('先把上一笔借款还清'); return; }
   if (save.shared.loanDay === key) { note('借款每天只能办一次'); return; }
   // CY3：借款统一写入 scene.debt，与 settleDay 的自动扣还字段一致（原误写 shared.debt 导致永远不还且锁死后续借款）
-  save.shared.loanDay = key; save.scene.debt = 68; save.shared.coins += 60;
-  core.saveSave(save); note('借本钱 +60，收摊自动还 68');
+  save.shared.loanDay = key; save.scene.debt = 75; save.shared.coins += 60;
+  core.saveSave(save); note('借本钱 +60，收摊自动还 75');
 }
 function doDeposit() {
   var key = todayKey();
@@ -613,6 +660,48 @@ function doBattleCard(fromResult) {
   beep('coin');
   rewardModal = null;
   if (fromResult) scene = 'result';
+}
+function openPosterCard() {
+  var hi = '今夜的老巷，灯一直亮到最后一桌散去。';
+  try { hi = core.blastHighlight(resultData) || hi; } catch (e) {}
+  var wk = core.wokKing(save);
+  var cr = core.craftRank(save);
+  var tier = core.rewardTier(save);
+  posterCard = {
+    hi: hi,
+    lines: [
+      '第 ' + ((save.scene && save.scene.day) || 1) + ' 夜 · ' + tier.em + tier.name,
+      '净利 ' + (((resultData && resultData.profit) || 0) >= 0 ? '+' : '') + Math.round((resultData && resultData.profit) || 0) + ' 元 · 完美 ' + ((resultData && resultData.perfect) || 0) + ' 次',
+      '手艺 ' + cr.name + ' · ' + wk.em + wk.name,
+      '推荐码 ' + core.myRefCode(save)
+    ]
+  };
+  core.blastTrack(save, 'poster_make');
+  beep('coin');
+}
+function renderPosterCard() {
+  if (!posterCard) return;
+  ui.rect(0, 0, W, H, 0, '#05050be8');
+  var pw = Math.min(W - 28, Math.round((H - 46) * 9 / 16));
+  var ph = Math.round(pw * 16 / 9);
+  if (ph > H - 46) { ph = H - 46; pw = Math.round(ph * 9 / 16); }
+  var px = Math.round((W - pw) / 2), py = Math.round((H - ph) / 2);
+  var titleY = py + Math.round(ph * 0.10), subY = py + Math.round(ph * 0.17);
+  var boxY = py + Math.round(ph * 0.23), boxH = Math.round(ph * 0.32);
+  var hiY = py + Math.round(ph * 0.60), footY = py + ph - 58;
+  ui.rect(px, py, pw, ph, 16, '#1b1534');
+  ui.rect(px + 8, py + 8, pw - 16, ph - 16, 12, '#2a2148');
+  ui.text('城角夜市苑', W / 2, titleY, 20, ui.colors.gold, 'center', true);
+  ui.text('9:16 今夜战绩海报 · 截图可发', W / 2, subY, 10, ui.colors.sub, 'center');
+  ui.rect(px + 18, boxY, pw - 36, boxH, 10, '#12142a');
+  var y = boxY + 18, stepY = Math.max(18, Math.round((boxH - 24) / posterCard.lines.length));
+  for (var i = 0; i < posterCard.lines.length; i++) {
+    ui.text(posterCard.lines[i], px + 28, y, 11, i === 1 ? ui.colors.gold : ui.colors.text, 'left', i === 1);
+    y += stepY;
+  }
+  ui.wrap('“' + posterCard.hi + '”', px + 20, hiY, pw - 40, 18, 12, '#fff3c4');
+  ui.text('无分享奖励 · 自愿展示', W / 2, footY, 10, ui.colors.sub, 'center');
+  ui.button('关闭海报', px + pw - 92, py + ph - 40, 74, 30, function () { posterCard = null; }, { size: 11, fill: ui.colors.panel2 });
 }
 function openShareCard() {
   var refCode = core.myRefCode(save);
@@ -910,9 +999,23 @@ function render() {
     ui.rect(W / 2 - 150, H - 52, 300, 40, 12, '#000000dd');
     ui.text(toast.text, W / 2, H - 32, 13, ui.colors.text, 'center', true);
   }
-  // 奖励弹层最后绘制：命中区最后注册，保证弹层按钮优先响应
+  // P1 爽点演出：锅气冲天全屏火焰 / 首单完美摊灯全亮（只绘制不注册命中，不挡操作）
+  if (wokFxUntil > Date.now()) {
+    var k = (wokFxUntil - Date.now()) / 900;
+    ctx.fillStyle = 'rgba(255,120,20,' + (0.12 + 0.22 * k).toFixed(3) + ')';
+    ctx.fillRect(0, 0, W, H);
+    ui.text('🔥 锅 气 冲 天 🔥', W / 2, H / 2 - 230, 26, '#fff3c4', 'center', true);
+  }
+  if (firstPerfectFx > Date.now()) {
+    var k2 = (firstPerfectFx - Date.now()) / 1000;
+    ctx.fillStyle = 'rgba(255,220,120,' + (0.06 + 0.14 * k2).toFixed(3) + ')';
+    ctx.fillRect(0, 0, W, H);
+    ui.text('开张大吉 · 满巷灯火', W / 2, 120, 18, '#fff3c4', 'center', true);
+  }
+  // 奖励弹层与 BLAST 轻弹层最后绘制：命中区最后注册，保证弹层按钮优先响应
   drawRewardModal();
   drawBlastModal();
+  drawPosterCard();
 }
 
 function renderHome(pad, top) {
@@ -996,6 +1099,8 @@ function renderHome(pad, top) {
       { em: '☁️', t: '云存档', f: function () { openSub('cloud'); } },
       { em: '📤', t: '喊朋友来', f: openShareCard }
     ];
+    // P1 身份后置：第 3 晚起作为"转职奖励"解锁，首屏不再三选一
+    if (save.scene.day >= 3) more.push({ em: '🎖', t: '转职（3选1）', f: function () { scene = 'opening'; } });
     for (var j = 0; j < more.length; j++) {
       (function (it, col, row) {
         ui.button(it.em + ' ' + it.t, pad + col * (gw + 12), gy0 + 126 + row * (gh + 6), gw, gh, it.f,
@@ -1003,7 +1108,7 @@ function renderHome(pad, top) {
       })(more[j], j % 2, Math.floor(j / 2));
     }
   } else {
-    ui.wrap('提示：首单必完美；收摊后老巷三扇门会给你第一页秘闻。', pad + 8, gy0 + 132, W - 2 * pad - 16, 20, 11);
+    ui.wrap(save.scene.day >= 3 ? '第 3 晚：更多功能里可转职（3 选 1），换了活法就换起手。' : '首单必完美 · 三段连打，金区越多赚得越多。', pad + 8, gy0 + 132, W - 2 * pad - 16, 20, 11);
     var by = gy0 + 160;
     ui.card3d(pad, by, W - 2 * pad, 112, 11, '#2b2340', true);
     ui.text('🎟️ 出摊券 · 七日灯火', pad + 12, by + 16, 13, ui.colors.gold, 'left', true);
@@ -1206,18 +1311,27 @@ function renderPlay(pad, top) {
 
 function renderCook(pad) {
   ui.rect(0, 0, W, H, 0, '#000000aa');
-  ui.rect(pad, H / 2 - 140, W - 2 * pad, 280, 16, ui.colors.panel);
-  ui.text('🔥 卡准火候，点击出锅！', W / 2, H / 2 - 105, 20, ui.colors.gold, 'center', true);
+  ui.rect(pad, H / 2 - 150, W - 2 * pad, 300, 16, ui.colors.panel);
+  // P1 三段连打：标题随段变化 + 三段判定点
+  var stageName = COOK_STAGES[Math.min(2, cook.stage || 0)];
+  ui.text('🔥 ' + stageName + '！连打三段定火候', W / 2, H / 2 - 118, 19, ui.colors.gold, 'center', true);
+  var dots = '';
+  for (var s = 0; s < 3; s++) {
+    var h = cook.hits[s];
+    dots += (h ? (h.perfect ? '🟡' : (h.quality === 'fail' ? '🔴' : '🟢')) : (s === cook.stage ? '⭕' : '⚪')) + ' ';
+  }
+  ui.text('起锅 ' + dots + ' 出锅', W / 2, H / 2 - 88, 14, ui.colors.text, 'center');
   // 火候条
-  var bx = pad + 20, bw = W - 2 * pad - 40, by = H / 2 - 50;
+  var bx = pad + 20, bw = W - 2 * pad - 40, by = H / 2 - 46;
   ui.rect(bx, by, bw, 30, 8, '#00000066');
   ui.rect(bx + bw * 0.38, by, bw * 0.24, 30, 4, '#3a8f5f');
   ui.rect(bx + bw * 0.47, by, bw * 0.06, 30, 4, ui.colors.gold);
-  // 指针
   var px = bx + bw * cook.pos / 100;
   ui.rect(px - 2, by - 8, 4, 46, 2, '#ffffff');
-  ui.text('绿区成功 · 金区完美（+35%）', W / 2, by + 60, 13, ui.colors.sub, 'center');
-  ui.button('出 锅！', W / 2 - 90, H / 2 + 85, 180, 52, doCook, { fill: ui.colors.gold, color: '#1a1200', size: 22 });
+  ui.text('绿区成功 · 金区完美 · 三连金=锅气冲天×3', W / 2, by + 58, 13, ui.colors.sub, 'center');
+  var cr = core.craftRank(save);
+  ui.text('🧑‍🍳 ' + cr.name + ' · ' + cr.sub, W / 2, by + 80, 12, ui.colors.gold, 'center');
+  ui.button(stageName + '！(' + Math.min(3, (cook.stage || 0) + 1) + '/3)', W / 2 - 100, H / 2 + 86, 200, 52, doCook, { fill: ui.colors.gold, color: '#1a1200', size: 20 });
 }
 
 function renderResult(pad, top) {
@@ -1233,6 +1347,9 @@ function renderResult(pad, top) {
     '过期清仓 ' + r.expired + ' 份 · 今夜真实案例 ' + (r.humanEvents || []).length + ' 件'
   ];
   lines.forEach(function (t) { ui.text(t, pad + 10, y, 15, ui.colors.sub); y += 28; });
+  if (r.chefVerdict) { ui.wrap('👨‍🍳 ' + r.chefVerdict, pad + 10, y, W - 2 * pad - 20, 16, 12, '#5ec8e8'); y += 34; }
+  var wk = core.wokKing(save);
+  if (wk.unlocked) { ui.wrap('🏆 ' + wk.name + ' · ' + wk.sub, pad + 10, y, W - 2 * pad - 20, 16, 12, ui.colors.gold); y += 34; }
   ui.text('口碑 ' + r.repBefore.toFixed(1) + ' → ' + save.shared.rep.toFixed(1) + '（' + (r.repDelta >= 0 ? '+' : '') + r.repDelta + '）',
     pad + 10, y, 14, r.repDelta >= 0 ? ui.colors.green : ui.colors.red); y += 28;
   if (r.partnerNotes.length) { ui.text('搭伙分成：' + r.partnerNotes.join('、'), pad + 10, y, 12, ui.colors.gold); y += 26; }
@@ -1266,7 +1383,7 @@ function renderResult(pad, top) {
   }, { size: 11, disabled: r.profit <= 0 });
   ui.button('🍡 小吃试看（自愿）', W / 2 + 4, H - 224, 146, 34, blastSkinTrial, { size: 11 });
   ui.button('🔮 今夜线索到手，去老巷看看', W / 2 - 130, H - 168, 260, 44, openProbe, { fill: ui.colors.panel2, size: 14 });
-  ui.button('🖼 生成今夜战绩海报', W / 2 - 130, H - 116, 260, 44, function () { doBattleCard(true); }, { fill: ui.colors.panel2, size: 14 });
+  ui.button('🖼 生成9:16战绩海报', W / 2 - 130, H - 116, 260, 44, openPosterCard, { fill: ui.colors.panel2, size: 14 });
   ui.button('📖 查看收摊复盘 →', W / 2 - 110, H - 62, 220, 48, function () { scene = 'review'; }, { fill: ui.colors.gold, color: '#1a1200', size: 18 });
 }
 var resultData = null;
@@ -1502,7 +1619,7 @@ function loop(ts) {
     var to = blastModal.onTimeout;
     try { to(); } catch (e) { blastModal = null; }
   }
-  if (blastModal) dt = 0; // 轻决策时冻结营业时钟，顾客耐心同步顺延
+  if (blastModal) dt = 0; // 轻决策时冻结营业时钟，给新用户安心选择
   if (scene === 'play' && stats) {
     stats.timeLeft -= dt / 1000;
     var before = customers.length;
@@ -1545,6 +1662,11 @@ function loop(ts) {
 
 // ---------- 输入 ----------
 function onTouch(x, y) {
+  if (posterCard) {
+    var posterFn = ui.hitTest(x, y);
+    if (posterFn) { posterFn(); beep(600, 0.03); }
+    return;
+  }
   var fn = ui.hitTest(x, y);
   if (fn) { fn(); beep(600, 0.03); }
 }
@@ -1564,6 +1686,8 @@ var YESHI_BLAST = {
   version: core.BLAST_VERSION,
   state: function () { return core.ensureBlast(save); },
   track: function (step) { return core.blastTrack(save, step); },
+  five: function () { return core.blastFive(save); },
+  wokKing: function () { return core.wokKing(save); },
   adClaim: function (slot, reason, grant) { blastAd(slot, reason, grant); }
 };
 try { if (typeof globalThis !== 'undefined') globalThis.YESHI_BLAST = YESHI_BLAST; } catch (e) {}
