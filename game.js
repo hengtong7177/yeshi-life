@@ -325,29 +325,40 @@ function startBusiness() {
 }
 function spawnCustomer() {
   if (customers.length >= 4) return;
-  customers.push(core.makeCustomer(15000, Date.now(), save));
+  // 第二批：首日给足观察时间，后续也略放宽，避免三段操作被耐心条压垮
+  var patienceMs = (save.scene.day || 1) <= 1 ? 24000 : 18000;
+  customers.push(core.makeCustomer(patienceMs, Date.now(), save));
 }
 var COOK_STAGES = ['起锅', '翻锅', '出锅'];
+function isFirstShift() { return (save.scene.day || 1) <= 1; }
+function cookTolerancePts() { return Math.min(10, core.cookTolerance(save) * 100 + (isFirstShift() ? 8 : 2)); }
+function resumeCustomerPatience() {
+  if (!cook || !cook.pauseStart) return;
+  var paused = Date.now() - cook.pauseStart;
+  if (paused > 0) (customers || []).forEach(function (x) { if (x !== cook.customer) x.deadline += paused; });
+  cook.pauseStart = 0;
+}
 function openCook(c) {
   if (c.served) return;
   c.served = true;
-  // P1 三段连打：每段独立判定，第 3 段才结算入账
-  cook = { pos: 0, dir: 1, customer: c, speed: 2.4, stage: 0, hits: [] };
+  // 第二批：三段炒锅期间顾客耐心暂停，返回营业页后继续计时
+  var firstShift = isFirstShift();
+  cook = { pos: 0, dir: 1, customer: c, speed: firstShift ? 1.8 : 2.1, stage: 0, hits: [], firstShift: firstShift, pauseStart: Date.now() };
   scene = 'cook';
 }
 function doCook() {
   if (!cook) return;
   var c = cook.customer;
   var protectedFirst = save.scene.day === 1 && stats.sold === 0 && !(save.shared.bestCombo || 0);
-  // 逐段判定：首单保护时三段全判金区，让新用户第一晚必吃一次"锅气冲天"
-  var r = protectedFirst ? core.judgeCook(50, 5, 10) : core.judgeCook(cook.pos, save.shared.rep, core.cookTolerance(save) * 100);
+  // 第二批：首日宽金区，后续也略放宽；首单保护仍必吃一次"锅气冲天"
+  var r = protectedFirst ? core.judgeCook(50, 5, 10) : core.judgeCook(cook.pos, save.shared.rep, cookTolerancePts());
   cook.hits.push(r);
   cook.stage++;
   // 前两段只给反馈、重置指针，不结算不扣库存——操作即时可解，短视频看得到"三次点击"
   if (cook.stage < 3) {
     cook.pos = 0; cook.dir = 1;
     beep(r.perfect ? 'perfect' : 'coin');
-    note(COOK_STAGES[cook.stage - 1] + ' · ' + (r.perfect ? '金区！' : (r.quality === 'fail' ? '偏了，下段找回来' : '稳住')), 800);
+    note('第' + cook.stage + '/3段 ' + COOK_STAGES[cook.stage - 1] + ' · ' + (r.perfect ? '金区！' : (r.quality === 'fail' ? '偏了，下段找回来' : '稳住')), 1000);
     return;
   }
   // 第 3 段：综合三段结果
@@ -358,7 +369,7 @@ function doCook() {
   var mult = wokQi ? 3 : (finalPerfect ? 1.35 : (fails >= 2 ? 0.7 : 1));
   var g = core.GOODS[save.scene.shelf];
   var batch = core.consumeStock(save, save.scene.shelf);
-  if (!batch) { note('没货了'); scene = 'play'; cook = null; return; }
+  if (!batch) { note('没货了'); resumeCustomerPatience(); scene = 'play'; cook = null; return; }
   var income = 0, qualityText = '';
   if (fails >= 2) {
     stats.bad++; stats.combo = 0;
@@ -398,6 +409,7 @@ function doCook() {
     }
     beep(r.perfect ? 'perfect' : 'coin');
   }
+  resumeCustomerPatience();
   customers = customers.filter(function (x) { return x !== c; });
   note(qualityText, 2200);
   cook = null; scene = 'play';
@@ -1326,17 +1338,24 @@ function renderCook(pad) {
   // P1 三段连打：标题随段变化 + 三段判定点
   var stageName = COOK_STAGES[Math.min(2, cook.stage || 0)];
   ui.text('🔥 ' + stageName + '！连打三段定火候', W / 2, H / 2 - 118, 19, ui.colors.gold, 'center', true);
+  var step = Math.min(3, (cook.stage || 0) + 1);
   var dots = '';
   for (var s = 0; s < 3; s++) {
     var h = cook.hits[s];
     dots += (h ? (h.perfect ? '🟡' : (h.quality === 'fail' ? '🔴' : '🟢')) : (s === cook.stage ? '⭕' : '⚪')) + ' ';
   }
-  ui.text('起锅 ' + dots + ' 出锅', W / 2, H / 2 - 88, 14, ui.colors.text, 'center');
-  // 火候条
+  ui.text('第' + step + '/3段  ' + dots + (cook.firstShift ? ' · 首日宽金区' : ''), W / 2, H / 2 - 88, 14, ui.colors.text, 'center');
+  // 第二批：火候条按 judgeCook 同一容差绘制，宽窄一眼看懂
   var bx = pad + 20, bw = W - 2 * pad - 40, by = H / 2 - 46;
+  var rep = Number(save.shared.rep) || 3;
+  var tol = cookTolerancePts();
+  var gLo = Math.max(0, (rep >= 4 ? 35 : (rep < 2.5 ? 41 : 38)) - tol);
+  var gHi = Math.min(100, (rep >= 4 ? 65 : (rep < 2.5 ? 59 : 62)) + tol);
+  var pLo = Math.max(0, (rep >= 4 ? 46 : 47) - tol);
+  var pHi = Math.min(100, (rep >= 4 ? 54 : 53) + tol);
   ui.rect(bx, by, bw, 30, 8, '#00000066');
-  ui.rect(bx + bw * 0.38, by, bw * 0.24, 30, 4, '#3a8f5f');
-  ui.rect(bx + bw * 0.47, by, bw * 0.06, 30, 4, ui.colors.gold);
+  ui.rect(bx + bw * gLo / 100, by, bw * (gHi - gLo) / 100, 30, 4, '#3a8f5f');
+  ui.rect(bx + bw * pLo / 100, by, bw * (pHi - pLo) / 100, 30, 4, ui.colors.gold);
   var px = bx + bw * cook.pos / 100;
   ui.rect(px - 2, by - 8, 4, 46, 2, '#ffffff');
   ui.text('绿区成功 · 金区完美 · 三连金=锅气冲天×3', W / 2, by + 58, 13, ui.colors.sub, 'center');
