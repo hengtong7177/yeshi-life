@@ -482,10 +482,14 @@ function doJunk() {
   core.saveSave(save); note('回收站翻出 ' + base + ' 元' + (core.mysteryStage(save) > 0 ? ' · 匣子有动静' : ''));
 }
 function doRelief() {
+  var key = todayKey();
+  // P1 兜底降速：从"随时可领"改为每 3 晚一次，让"钱不够"重新是需要动脑的局面
   var last = Number(save.shared.reliefDay) || 0;
-  if (save.scene.day > 3 || save.shared.coins >= 60 || last === save.scene.day) { note('救济只给开头最难的前几天'); return; }
+  if (save.scene.day > 3 || save.shared.coins >= 60 || (save.scene.day - last) < 3) {
+    note(last ? ('街坊说：过几晚再来（每 3 晚一次）') : '救济只给开头最难的前几天'); return;
+  }
   save.shared.reliefDay = save.scene.day; save.shared.coins += 80;
-  core.saveSave(save); note('街坊凑了救急钱 +80 元');
+  core.saveSave(save); note('街坊凑了救急钱 +80 元（每 3 晚一次）');
 }
 function doLoan() {
   var key = todayKey();
@@ -846,6 +850,23 @@ function blastQuickStart() {
   goPrep();
   note('⚡ 30秒微缩试摊已备好：5 份煎饼，直接开门', 2600);
 }
+// 第二批审计：主 CTA 必须一步进入营业，不再停在备货页
+function blastDirectStart() {
+  if (!save.shared.openingDone) {
+    try { chooseIdentity('smoke'); } catch (e) { save.shared.openingDone = true; }
+  }
+  var b = core.ensureBlast(save);
+  b.tutorialArmed = b.tutorialDone ? 0 : 1;
+  if (!core.stockQty(save, 'jianbing')) {
+    save.scene.stock.push({ key: 'jianbing', qty: 5, buyDay: save.scene.day, expireDay: save.scene.day + 1 });
+  }
+  core.blastTrack(save, 'home_start');
+  core.blastTrack(save, 'direct');
+  core.blastTrack(save, 'tutorial_arm');
+  core.saveSave(save);
+  startBusiness();
+  note('⚡ 已直接开摊：身份与转职可稍后再选，无需登录', 2200);
+}
 function blastNoTicketModal() {
   var b = core.ensureBlast(save);
   blastModal = {
@@ -1036,7 +1057,7 @@ function render() {
     ctx.fillRect(0, 0, W, H);
     ui.text('开张大吉 · 满巷灯火', W / 2, 120, 18, '#fff3c4', 'center', true);
   }
-  // 奖励弹层最后绘制：命中区最后注册，保证弹层按钮优先响应
+  // 奖励弹层与 BLAST 轻弹层最后绘制：命中区最后注册，保证弹层按钮优先响应
   drawRewardModal();
   drawBlastModal();
   renderPosterCard();
@@ -1080,7 +1101,7 @@ function renderHome(pad, top) {
   }
 
   var y = hy + 118;
-  ui.button('开始我在人间的一夜', W / 2 - 150, y, 300, 48, goPrep, { fill: ui.colors.gold, color: '#1a1200', size: 17 });
+  ui.button('⚡ 直接开摊 · 无需登录', W / 2 - 150, y, 300, 48, blastDirectStart, { fill: ui.colors.gold, color: '#1a1200', size: 17 });
   ui.button('🔮 进老巷探秘', W / 2 - 150, y + 56, 145, 42, openProbe, { size: 13, fill: ui.colors.panel2 });
   ui.button('📤 喊朋友搭伙', W / 2 + 5, y + 56, 145, 42, openShareCard, { size: 12, fill: ui.colors.panel2 });
 
@@ -1649,7 +1670,7 @@ function loop(ts) {
     var to = blastModal.onTimeout;
     try { to(); } catch (e) { blastModal = null; }
   }
-  if (blastModal) dt = 0; // 轻决策时冻结营业时钟，顾客耐心同步顺延
+  if (blastModal) dt = 0; // 轻决策时冻结营业时钟，给新用户安心选择
   if (scene === 'play' && stats) {
     stats.timeLeft -= dt / 1000;
     var before = customers.length;

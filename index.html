@@ -524,7 +524,7 @@
     <div class="intro-feat">
       <span>🎭 选一种活法</span><span>🔮 秘闻线索</span><span>🚪 老巷探秘</span><span>📖 收摊复盘</span>
     </div>
-    <button class="btn" id="startBtn" style="width:80%;font-size:17px;padding:16px">开始我在人间的一夜</button>
+    <button class="btn" id="startBtn" style="width:80%;font-size:17px;padding:16px">⚡ 直接开摊（无需登录）</button>
     <button class="btn ghost" id="quickStartBtn" style="width:80%;margin-top:9px;font-size:13px;padding:10px">⚡ 30秒微缩试摊（直接开门）</button>
     <div class="sub" style="margin-top:16px;font-size:11px">进度自动保存在本机 · 无需登录 · 完全免费试玩</div>
     <div class="disclaimer" id="blastLegal" style="margin-top:8px">演示版不含真实付费与数据采集；未成年人请在监护人指导下适度游戏。无版号限量测试，不开内购。</div>
@@ -2453,13 +2453,6 @@
     renderTasks();
     save();
   }
-  // v10.5 参数分层：库存批次明细默认折叠，新手只看租金/成本/保本份数
-  var stockAdvBtn=$("stockAdvBtn");
-  if(stockAdvBtn)stockAdvBtn.onclick=function(){
-    var detail=$("yStockBatchList");
-    this.classList.toggle("open");if(detail)detail.classList.toggle("open");
-    SFX.play("click");
-  };
   $("yStockMinus").onclick=function(){yStock=Math.max(1,yStock-1);renderHome()};
   $("yStockPlus").onclick=function(){yStock=Math.min(40,yStock+1);renderHome()};
   $("yStockBuyBtn").onclick=function(){
@@ -4795,7 +4788,6 @@
       var oldEnd=endDay;
       endDay=function(){
         var s=bState(),completedDay=PLAT.scenes.yeshi.day||1,micro=!!(G&&G.micro);
-        var before=PLAT.shared.coins||0;
         if(oldEnd)oldEnd.call(this);
         var profit=parseInt((($("resProfit").textContent)||"0").replace(/[^0-9\-]/g,""),10)||0;
         s.rank.push({day:completedDay,profit:profit,at:today()});
@@ -4821,6 +4813,33 @@
     bWrap();bState();save();
     window.YESHI_BLAST={version:BV,state:bState,track:track,adClaim:adClaim};
   })();
+  })();
+
+  // 第二批：主按钮在所有模块包装完成后覆盖为真正的一键开局，避免回到 opening/hub。
+  (function(){
+    var directBtn=$("startBtn");if(!directBtn)return;
+    function directHomeStart(){
+      try{
+        PLAT.scenes.yeshi.firstPlay=today();
+        if(!PLAT.shared.cy2||typeof PLAT.shared.cy2!=="object")PLAT.shared.cy2={};
+        var cy=PLAT.shared.cy2;
+        if(!cy.telemetry)cy.telemetry={introStart:Date.now(),introMs:0,entry:"direct",days:0,missed:0,shareClicks:0,autoOpens:0,challengeOpens:0};
+        if(!cy.telemetry.funnel)cy.telemetry.funnel={};
+        cy.telemetry.funnel.start=(cy.telemetry.funnel.start||0)+1;
+        cy.telemetry.funnel.direct=(cy.telemetry.funnel.direct||0)+1;
+        cy.guideDone=1;
+        if(!PLAT.shared.openingDone){try{chooseIdentity("smoke")}catch(e){PLAT.shared.openingDone=1}}
+        save();
+        try{switchScene("yeshi")}catch(e){}
+        var y=PLAT.scenes.yeshi;
+        if(yStockOf("jianbing",y.day)<3){addYStock("jianbing",5);save()}
+        renderHome();show("home");
+        toast("⚡ 已直接开摊：身份与转职可稍后再选，无需登录");
+      }catch(e){
+        try{renderHome();show("home")}catch(_e){}
+      }
+    }
+    directBtn.onclick=function(){try{SFX.play("click")}catch(e){};directHomeStart()};
   })();
 
   window.MORTAL_GAME_HOOKS={game:'yeshi',grant:function(e,ev,ch){

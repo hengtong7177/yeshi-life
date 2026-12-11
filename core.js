@@ -1362,20 +1362,6 @@ function blastDailyReset(save) {
   if (b.ad.day !== key) { b.ad.day = key; b.ad.count = 0; b.ad.claimed = {}; }
   return b;
 }
-function blastTrack(save, step) {
-  var b = ensureBlast(save); if (!step) return b.funnel;
-  b.funnel[step] = (Number(b.funnel[step]) || 0) + 1;
-  saveSave(save); return b.funnel;
-}
-function blastConsumeTicket(save) {
-  var b = blastDailyReset(save);
-  if (b.tickets <= 0) return false;
-  b.tickets--; saveSave(save); return true;
-}
-function blastGrantTicket(save) {
-  var b = blastDailyReset(save);
-  b.tickets = Math.min(99, b.tickets + 1); saveSave(save); return b.tickets;
-}
 function blastSignIn(save) {
   var b = blastDailyReset(save), key = todayKey();
   var out = { step: b.sign.step, bonus: 0, skin: '' };
@@ -1431,6 +1417,20 @@ function blastPushRank(save, day, profit) {
   b.rank.sort(function (a, c) { return c.profit - a.profit; });
   if (b.rank.length > 10) b.rank.length = 10;
   saveSave(save); return b.rank;
+}
+function blastTrack(save, step) {
+  var b = ensureBlast(save); if (!step) return b.funnel;
+  b.funnel[step] = (Number(b.funnel[step]) || 0) + 1;
+  saveSave(save); return b.funnel;
+}
+function blastConsumeTicket(save) {
+  var b = blastDailyReset(save);
+  if (b.tickets <= 0) return false;
+  b.tickets--; saveSave(save); return true;
+}
+function blastGrantTicket(save) {
+  var b = blastDailyReset(save);
+  b.tickets = Math.min(99, b.tickets + 1); saveSave(save); return b.tickets;
 }
 function blastAdAllowed(save, slot) {
   var b = blastDailyReset(save), cfg = BLAST_AD_SLOTS.placements[slot], hour = new Date().getHours();

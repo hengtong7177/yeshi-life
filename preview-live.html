@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>城角夜市苑 · 小游戏版在线预览</title>
-<style>html,body{margin:0;background:#0a0a14;overflow:hidden;height:100%;display:flex;justify-content:center;align-items:center}canvas{touch-action:none;box-shadow:0 0 24px #000;max-width:100vw;max-height:100vh;width:auto;height:auto}</style>
+<style>html,body{margin:0;background:#0a0a14;overflow:hidden;height:100%;display:flex;justify-content:center;align-items:center}canvas{touch-action:none;box-shadow:0 0 24px #000;max-width:100vw;max-height:100vh;width:auto;height:auto}#liveLoading{position:fixed;inset:0;display:flex;flex-direction:column;gap:10px;align-items:center;justify-content:center;color:#ffcf5c;font:15px/1.6 system-ui,-apple-system,sans-serif;background:radial-gradient(circle at 50% 45%,#1b1534,#0a0a14 70%);z-index:5}#liveLoading .fire{font-size:34px;animation:glow 1.1s ease-in-out infinite alternate}#liveLoading .sub{font-size:12px;color:#c9cff2}@keyframes glow{from{transform:scale(.94);opacity:.72}to{transform:scale(1.08);opacity:1}}</style>
 </head><body>
+<div id="liveLoading"><div class="fire">🔥</div><div>城角夜市苑正在生火开门…</div><div class="sub">首次加载稍等，正在补齐摊位与街坊</div></div>
 <script>
 // 在线预览壳：动态加载同目录的 BLAST 版模块（config/ui/core/game），永远与线上发布包一致。
 // 文件名不用下划线开头，避免 GitHub Pages 的 Jekyll 忽略下划线文件导致 404。
@@ -47,12 +48,17 @@ Promise.all([
   load('core.js', 'js/core.js', 'core'),
   load('game.js', 'game.js', 'game')
 ]).then(function (t) {
+  if ((t[2] || '').indexOf('DEPLOY_GUARD_ROOT_LEGACY_V1') >= 0 || (t[3] || '').indexOf('DEPLOY_GUARD_ROOT_LEGACY_V1') >= 0) {
+    throw new Error('检测到根目录旧版防回滚标记，请改用 L1_发布包/js/core.js 与 L1_发布包/game.js 上传');
+  }
   window.__fetched.config = t[0];
   window.__fetched['js/config'] = t[0];
   window.__fetched['js/ui'] = t[1];
   window.__fetched['js/core'] = t[2];
   new Function(t[3])();
+  var loading = document.getElementById('liveLoading'); if (loading) loading.style.display = 'none';
 }).catch(function (e) {
+  var loading = document.getElementById('liveLoading'); if (loading) loading.style.display = 'none';
   document.body.innerHTML = '<pre style="color:#ff8080;padding:24px;font:14px monospace">小游戏加载失败：' + e.message + '\n请确认 config.js / ui.js / core.js / game.js 与本页面同目录（或 js/ 子目录）。</pre>';
 });
 </script>

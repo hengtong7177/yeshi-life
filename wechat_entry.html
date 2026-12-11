@@ -73,11 +73,11 @@
       <h1>摆摊不是娱乐，<em>是人生考场</em></h1>
       <p class="hook">盈亏是生活，冷暖是人间，坚持是信仰。<b>七分真实生活、两分人间温暖、一分自我革新。</b></p>
       <div class="slogan">10 个真实案例会发生：无端挑剔、同行压价、突发风雨、试吃不买，也会有顾客多给钱、熟客解围、路人鼓励、同行互助与学生包容。</div>
-      <a class="cta" id="mainCta" href="index.html">开始我在人间的一夜<small>10个真实案例 · 隐性成长永不清零 · 免费试玩</small></a>
+      <a class="cta" id="mainCta" href="index.html?ch=entry">⚡ 直接开摊，10秒上手<small>无需登录 · 不授权 · 免费试玩</small></a>
       <div class="social three">
         <button id="makePoster" class="gold">🖼️ 生成游戏卡</button>
         <button id="copyCard">📋 复制战绩文案</button>
-        <button id="followBtn">➕ 加好友/群</button>
+        <button id="followBtn">🌆 游戏总入口</button>
       </div>
     </section>
 
@@ -107,7 +107,7 @@
 
     <section class="qr">
       <img src="qr_hub.png" alt="游戏总入口二维码" onerror="this.onerror=null;this.src='qr_codes/qr_hub.png'">
-      <div class="t">扫码收藏，明天接着玩</div>
+      <div class="t">扫码进入游戏总入口，明天继续玩</div>
       <div class="d">长按识别保存到相册，或转发给朋友。<br>每天回来领惊喜补给，连续越多越丰厚。</div>
     </section>
 
@@ -118,7 +118,7 @@
     <div class="poster-box">
       <canvas id="posterCanvas" width="640" height="960"></canvas>
       <img id="posterImg" class="poster-img" alt="长按保存游戏卡">
-      <div class="tip">👇 长按上方图片 → 保存到相册 → 发群/朋友圈<br>朋友扫码点开，带你的推荐码双方都有回访补给</div>
+      <div class="tip">👇 长按上方图片 → 保存到相册 → 发群/朋友圈<br>朋友复制文案点开，带你的推荐码双方都有回访补给</div>
       <div class="row">
         <button id="posterSave">💾 保存图片</button>
         <button id="posterCopy" class="gold">📋 复制分享文案</button>
@@ -138,18 +138,24 @@
     return fallback();
   }
   document.getElementById('copyCard').onclick=function(){
-    var code=localStorage.getItem('yeshi_projects_channel_v1_code')||'';
-    var text='【我的城角夜市苑·真实案例卡】\n摆摊不是娱乐，是人生考场；盈亏是生活，冷暖是人间，坚持是信仰。\n微信点开即玩：'+location.origin+location.pathname.replace(/wechat_entry\.html$/,'')+'index.html?ch=friend'+(code?('&inviter='+code):'')+'\n明天回来领惊喜补给，带上我的码双方都有结伴补给。';
+    var text='【我的城角夜市苑·真实案例卡】\n摆摊不是娱乐，是人生考场；盈亏是生活，冷暖是人间，坚持是信仰。\n微信点开即玩：'+shareUrl()+'\n明天回来领惊喜补给，带上我的码双方都有结伴补给。';
     copy(text).then(function(){toast('战绩卡已复制，发群里或朋友圈')});
   };
   document.getElementById('followBtn').onclick=function(){
-    toast('已为你打开加群二维码：长按下方图片识别，或搜索公众号「城角夜市苑」');
+    toast('已定位到游戏总入口二维码：长按识别进入游戏墙，明天继续玩');
     var qr=document.querySelector('.qr');if(qr)qr.scrollIntoView({behavior:'smooth',block:'center'});
   };
 
   // ---- 游戏卡海报生成（爆款游戏的战绩卡裂变打法）----
   function baseUrl(){return location.origin+location.pathname.replace(/wechat_entry\.html$/,'')}
-  function myCode(){return localStorage.getItem('yeshi_projects_channel_v1_code')||''}
+  function myCode(){
+    var fromUrl='';
+    try{var m=location.search.match(/[?&]inviter=([^&]+)/);if(m)fromUrl=decodeURIComponent(m[1])}catch(e){}
+    return fromUrl || localStorage.getItem('yeshi_projects_channel_v1_code') || '';
+  }
+  function shareUrl(){return baseUrl()+'wechat_entry.html?ch=friend'+(myCode()?('&inviter='+encodeURIComponent(myCode())):'')}
+  function entryUrl(){return baseUrl()+'index.html?ch=entry'+(myCode()?('&inviter='+encodeURIComponent(myCode())):'')}
+  var mainCta=document.getElementById('mainCta');if(mainCta)mainCta.href=entryUrl();
   var posterReady=false;
   function drawPoster(cb){
     var cv=document.getElementById('posterCanvas'),c=cv.getContext('2d');
@@ -195,7 +201,7 @@
     img.src=(document.querySelector('.qr img')?document.querySelector('.qr img').src:'qr_hub.png');
     function finishQrText(){
       c.fillStyle='#ffcf5c';c.font='bold 22px sans-serif';c.fillText('长按扫码 · 点开即玩',W/2,qrY+232);
-      c.fillStyle='#c9cff2';c.font='17px sans-serif';c.fillText('扫码加好友/进玩家群 · 一起摆摊',W/2,qrY+264);
+      c.fillStyle='#c9cff2';c.font='17px sans-serif';c.fillText('扫码进入游戏总入口 · 明天继续玩',W/2,qrY+264);
       var code=myCode();
       c.fillStyle='#fff';c.font='17px sans-serif';c.fillText('我的推荐码：'+(code||'点开游戏自动生成'),W/2,qrY+298);
       c.fillStyle='#7f88b5';c.font='14px sans-serif';c.fillText('朋友带码加入，双方回访都有结伴补给',W/2,qrY+326);
@@ -220,8 +226,7 @@
   document.getElementById('posterClose').onclick=function(){document.getElementById('posterMask').classList.remove('show')};
   document.getElementById('posterMask').onclick=function(e){if(e.target===this)this.classList.remove('show')};
   document.getElementById('posterCopy').onclick=function(){
-    var code=myCode();
-    var text='【城角夜市苑 · 真实案例版】\n摆摊不是娱乐，是人生考场；盈亏是生活，冷暖是人间，坚持是信仰。\n微信点开就能玩：'+baseUrl()+'wechat_entry.html?ch=friend'+(code?('&inviter='+code):'')+'\n10个真实案例，敢来试一天吗？明天回来领惊喜补给！';
+    var text='【城角夜市苑 · 真实案例版】\n摆摊不是娱乐，是人生考场；盈亏是生活，冷暖是人间，坚持是信仰。\n微信点开就能玩：'+shareUrl()+'\n10个真实案例，敢来试一天吗？明天回来领惊喜补给！';
     copy(text).then(function(){toast('分享文案已复制，配游戏卡图发群')});
   };
   document.getElementById('posterSave').onclick=function(){
