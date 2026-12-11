@@ -463,14 +463,10 @@ function doJunk() {
   core.saveSave(save); note('回收站翻出 ' + base + ' 元' + (core.mysteryStage(save) > 0 ? ' · 匣子有动静' : ''));
 }
 function doRelief() {
-  var key = todayKey();
-  // P1 兜底降速：从"随时可领"改为每 3 晚一次，让"钱不够"重新是需要动脑的局面
   var last = Number(save.shared.reliefDay) || 0;
-  if (save.scene.day > 3 || save.shared.coins >= 60 || (save.scene.day - last) < 3) {
-    note(last ? ('街坊说：过几晚再来（每 3 晚一次）') : '救济只给开头最难的前几天'); return;
-  }
+  if (save.scene.day > 3 || save.shared.coins >= 60 || last === save.scene.day) { note('救济只给开头最难的前几天'); return; }
   save.shared.reliefDay = save.scene.day; save.shared.coins += 80;
-  core.saveSave(save); note('街坊凑了救急钱 +80 元（每 3 晚一次）');
+  core.saveSave(save); note('街坊凑了救急钱 +80 元');
 }
 function doLoan() {
   var key = todayKey();
@@ -1012,7 +1008,7 @@ function render() {
     ctx.fillRect(0, 0, W, H);
     ui.text('开张大吉 · 满巷灯火', W / 2, 120, 18, '#fff3c4', 'center', true);
   }
-  // 奖励弹层与 BLAST 轻弹层最后绘制：命中区最后注册，保证弹层按钮优先响应
+  // 奖励弹层最后绘制：命中区最后注册，保证弹层按钮优先响应
   drawRewardModal();
   drawBlastModal();
   drawPosterCard();
@@ -1619,7 +1615,7 @@ function loop(ts) {
     var to = blastModal.onTimeout;
     try { to(); } catch (e) { blastModal = null; }
   }
-  if (blastModal) dt = 0; // 轻决策时冻结营业时钟，给新用户安心选择
+  if (blastModal) dt = 0; // 轻决策时冻结营业时钟，顾客耐心同步顺延
   if (scene === 'play' && stats) {
     stats.timeLeft -= dt / 1000;
     var before = customers.length;
