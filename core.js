@@ -1134,10 +1134,13 @@ var CLOUD_KEYS = ['coins', 'rep', 'totalRevenue', 'totalCustomers', 'perfect', '
   // CY3：补齐隐性成长账本，避免云备份/存档码丢失长期沉淀
   'emotion', 'growth', 'mode', 'fatigueDays', 'lossDays', 'reviewDays', 'fixedCostPaid', 'perspective',
   'lifeView', 'kindBalance', 'buffs', 'dayEvents', 'storyMet', 'tierClaimed', 'chestDay', 'chestStreak',
-  'badges', 'ref', 'highlight', 'bestCombo', 'bestProfit'];
+  'badges', 'ref', 'highlight', 'bestCombo', 'bestProfit',
+  // 爆款钩子必须随存档备份：身份/探秘/连续盈利/BLAST漏斗/任务状态，避免恢复后成长归零
+  'blast', 'openingDone', 'identity', 'runStreak', 'probeDone', 'surpriseLog', 'lastVisitDay',
+  'lastBadges', 'tier', 'taskProgress', 'taskDay', 'taskClaimed'];
 function exportCloud(save) {
   ensureDayState(save);
-  var out = { v: 5, game: CONFIG.GAME_NAME, ts: Date.now(), shared: {}, scene: { day: save.scene.day } };
+  var out = { v: saveVersion, game: CONFIG.GAME_NAME, ts: Date.now(), shared: {}, scene: { day: save.scene.day } };
   CLOUD_KEYS.forEach(function (k) { if (save.shared[k] !== undefined) out.shared[k] = save.shared[k]; });
   try { return btoa(unescape(encodeURIComponent(JSON.stringify(out)))); }
   catch (e) { return JSON.stringify(out); }
@@ -1171,9 +1174,15 @@ function importCloud(save, text) {
   var emo = Number(data.shared.emotion); if (isFinite(emo)) save.shared.emotion = clamp(emo, 0, 100);
   if (typeof data.shared.mode === 'string' && data.shared.mode) save.shared.mode = data.shared.mode;
   if (typeof data.shared.chestDay === 'string') save.shared.chestDay = data.shared.chestDay;
-  ['lifeView', 'kindBalance', 'ref', 'highlight'].forEach(function (k) {
+  ['lifeView', 'kindBalance', 'ref', 'highlight', 'blast', 'taskProgress', 'surpriseLog', 'lastBadges', 'tier'].forEach(function (k) {
     if (data.shared[k] && typeof data.shared[k] === 'object') save.shared[k] = data.shared[k];
   });
+  if (typeof data.shared.openingDone === 'boolean') save.shared.openingDone = data.shared.openingDone;
+  if (typeof data.shared.probeDone === 'boolean') save.shared.probeDone = data.shared.probeDone;
+  if (typeof data.shared.identity === 'string' && data.shared.identity) save.shared.identity = data.shared.identity;
+  if (typeof data.shared.lastVisitDay === 'string') save.shared.lastVisitDay = data.shared.lastVisitDay;
+  if (typeof data.shared.taskDay === 'string') save.shared.taskDay = data.shared.taskDay;
+  if (isFinite(Number(data.shared.runStreak)) && Number(data.shared.runStreak) >= 0) save.shared.runStreak = Number(data.shared.runStreak);
   ['buffs', 'dayEvents', 'storyMet', 'tierClaimed', 'badges'].forEach(function (k) {
     if (Array.isArray(data.shared[k])) save.shared[k] = data.shared[k];
   });
@@ -1311,7 +1320,7 @@ var BLAST_AD_SLOTS = {
     revive_extend: { unitId: '', label: '续摊 30 秒' },
     offline_double: { unitId: '', label: '离线余温翻倍' },
     skin_trial: { unitId: '', label: '小吃试看' },
-    decor_draw: { unitId: '', label: '装扮抽一次' }
+    decor_trial: { unitId: '', label: '装扮试穿一次（不解锁）' }
   }
 };
 function blastInviteFallback() {

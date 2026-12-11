@@ -127,6 +127,8 @@ var blastPausedAt = 0;        // 微决策暂停时钟起点
 var nextHookText = '';        // ③ 次日悬念钩：按日期渲染的老巷后续短句（纯展示）
 var wokFxUntil = 0;           // P1：锅气冲天全屏火焰演出截止时间戳
 var firstPerfectFx = 0;       // P1：首单完美"摊灯全亮"演出截止时间戳
+var wokPeakUntil = 0;         // P3：锅气峰值晒锅按钮保留时间
+var wokPeakSnapshot = null;   // P3：峰值瞬间的可晒快照
 var posterCard = null;        // P2：9:16 战绩海报快照（截图即可分享，无分享奖励）
 var recRef = { matched: false, inviter: false };
 // 好友推荐来源：微信启动 query 或浏览器 ?inviter=，只做回流记录，不强制分享
@@ -179,10 +181,12 @@ function shareGame() {
   var refCode = core.myRefCode(save);
   try {
     if (core.Store.isWx && wx.shareAppMessage) {
-      wx.shareAppMessage({ title: title, query: 'inviter=' + refCode });
+      wx.shareAppMessage({ title: title, query: 'inviter=' + refCode,
+        success: function () { core.blastTrack(save, 'share'); }, fail: function () {} });
       note('好友点进来会记上你的推荐码，双方回访都有结伴补给');
     } else if (typeof navigator !== 'undefined' && navigator.share) {
-      navigator.share({ title: title, text: '手机浏览器就能玩的摆摊模拟小游戏' }).catch(function () {});
+      navigator.share({ title: title, text: '手机浏览器就能玩的摆摊模拟小游戏' })
+        .then(function () { core.blastTrack(save, 'share'); }).catch(function () {});
       note('预览模式：分享入口已触发');
     } else {
       note('预览模式：请在微信中打开分享');
@@ -192,6 +196,7 @@ function shareGame() {
 function claimReturnBonus() {
   var key = todayKey();
   if (save.shared.lastVisitDay === key) return;
+  core.blastTrack(save, 'return');
   var yesterday = new Date(); yesterday.setDate(yesterday.getDate() - 1);
   var yKey = yesterday.getFullYear() + '-' + (yesterday.getMonth() + 1) + '-' + yesterday.getDate();
   save.shared.streak = save.shared.lastVisitDay === yKey ? (save.shared.streak || 1) + 1 : 1;
@@ -286,7 +291,7 @@ function chooseMode(m) {
 }
 
 // ---------- 场景切换 ----------
-function goPrep() { scene = 'prep'; }
+function goPrep() { core.blastTrack(save, 'home_start'); scene = 'prep'; }
 function goHome() { scene = 'home'; }
 function startBusiness() {
   var stall = core.STALLS[save.scene.stall];
@@ -371,7 +376,9 @@ function doCook() {
     if (r.perfect) stats.perfect++;
     save.shared.coins += income; stats.paidOut = (stats.paidOut || 0) + income;
     if (wokQi) {
-      wokFxUntil = Date.now() + 900;
+      wokFxUntil = Date.now() + 1800;
+      wokPeakUntil = Date.now() + 4200;
+      wokPeakSnapshot = { day: save.scene.day, profit: stats.gross, perfect: stats.perfect, peak: true };
       core.blastTrack(save, 'wok_qi');
       qualityText = '🔥 锅气冲天！三连金 ×3 +' + income + ' —— 这家伙是练过的';
     } else {
@@ -657,17 +664,19 @@ function doBattleCard(fromResult) {
   rewardModal = null;
   if (fromResult) scene = 'result';
 }
-function openPosterCard() {
-  var hi = '今夜的老巷，灯一直亮到最后一桌散去。';
-  try { hi = core.blastHighlight(resultData) || hi; } catch (e) {}
+function openPosterCard(peak) {
+  var r = peak || resultData || {};
+  var isPeak = !!(peak && peak.peak);
+  var hi = isPeak ? '三连金！这一锅把整条巷子都点着了。' : '今夜的老巷，灯一直亮到最后一桌散去。';
+  try { if (!isPeak) hi = core.blastHighlight(r) || hi; } catch (e) {}
   var wk = core.wokKing(save);
   var cr = core.craftRank(save);
   var tier = core.rewardTier(save);
   posterCard = {
     hi: hi,
     lines: [
-      '第 ' + ((save.scene && save.scene.day) || 1) + ' 夜 · ' + tier.em + tier.name,
-      '净利 ' + (((resultData && resultData.profit) || 0) >= 0 ? '+' : '') + Math.round((resultData && resultData.profit) || 0) + ' 元 · 完美 ' + ((resultData && resultData.perfect) || 0) + ' 次',
+      '第 ' + (r.day || ((save.scene && save.scene.day) || 1)) + ' 夜 · ' + tier.em + tier.name,
+      '净利 ' + (((r.profit) || 0) >= 0 ? '+' : '') + Math.round(r.profit || 0) + ' 元 · 完美 ' + (r.perfect || 0) + ' 次',
       '手艺 ' + cr.name + ' · ' + wk.em + wk.name,
       '推荐码 ' + core.myRefCode(save)
     ]
@@ -997,10 +1006,17 @@ function render() {
   }
   // P1 爽点演出：锅气冲天全屏火焰 / 首单完美摊灯全亮（只绘制不注册命中，不挡操作）
   if (wokFxUntil > Date.now()) {
-    var k = (wokFxUntil - Date.now()) / 900;
+    var k = (wokFxUntil - Date.now()) / 1800;
     ctx.fillStyle = 'rgba(255,120,20,' + (0.12 + 0.22 * k).toFixed(3) + ')';
     ctx.fillRect(0, 0, W, H);
     ui.text('🔥 锅 气 冲 天 🔥', W / 2, H / 2 - 230, 26, '#fff3c4', 'center', true);
+  }
+  if (wokPeakUntil > Date.now() && !posterCard) {
+    ui.button('⚡ 晒这一锅', W / 2 - 72, H / 2 + 36, 144, 34, function () {
+      core.blastTrack(save, 'wok_share_intent');
+      openPosterCard(wokPeakSnapshot);
+      wokPeakUntil = 0;
+    }, { size: 13, fill: ui.colors.gold, color: '#1a1200' });
   }
   if (firstPerfectFx > Date.now()) {
     var k2 = (firstPerfectFx - Date.now()) / 1000;
@@ -1121,15 +1137,14 @@ function renderHome(pad, top) {
         note('📦 已补 3 份「' + gd.name + '」');
       });
     }, { size: 11 });
-    ui.button('🎀装扮抽一次', pad + 256, by + 52, 88, 32, function () {
-      var pool = core.SKINS.filter(function (x) { return (save.shared.ownedSkins || []).indexOf(x.id) < 0; });
-      if (!pool.length) { note('装扮已集齐，今晚靠手艺出彩'); return; }
-      var pick = pool[0];
-      blastAd('decor_draw', '看一段激励视频，抽一次装扮', function () {
-        save.shared.ownedSkins.push(pick.id);
-        try { core.setSkin(save, pick.id); } catch (e) { save.shared.activeSkin = pick.id; }
+    ui.button('🎀装扮试穿一次', pad + 256, by + 52, 88, 32, function () {
+      var pool = core.SKINS.slice();
+      if (!pool.length) { note('暂无可试穿装扮'); return; }
+      var pick = pool[Math.floor(Math.random() * pool.length)];
+      blastAd('decor_trial', '看一段激励视频，试穿一次装扮（不解锁）', function () {
+        save.shared.activeSkin = pick.id;
         core.saveSave(save);
-        note('🎀 抽到「' + pick.name + '」，已换上');
+        note('🎀 试穿「' + pick.name + '」· 仅本次体验，不永久解锁');
       });
     }, { size: 11 });
     ui.text('广告只放大不解锁 · 分享只带码不奖励', W / 2, by + 96, 10, ui.colors.sub, 'center');
