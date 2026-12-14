@@ -2014,6 +2014,14 @@
   function save(){try{localStorage.setItem(KEY,JSON.stringify(PLAT))}catch(e){}}
   function switchScene(name){if(!PLAT.scenes[name])return;PLAT.current=name;save()}
   function levelOf(){return Math.floor((PLAT.shared.totalRevenue||0)/300)+1}
+  // V1.0 新手极速线：首摊十阶，按累计营收派生，不新增存档字段
+  var STALL10_MARKS=[0,40,80,140,220,320,440,580,740,920];
+  var STALL10_NAMES=[["🪵","破木摊"],["🏮","亮灯摊"],["🪧","新招牌"],["🪑","加板凳"],["🔥","旺炭火"],["🍢","加小桌"],["🧧","挂红布"],["👃","香味升级"],["⭐","夜市星级"],["✨","招牌发光"]];
+  function hStallStage(rev){
+    rev=Math.max(0,Number(rev)||0);var lv=1;
+    for(var i=1;i<STALL10_MARKS.length;i++)if(rev>=STALL10_MARKS[i])lv=i+1;
+    return {level:lv,em:STALL10_NAMES[lv-1][0],name:STALL10_NAMES[lv-1][1],nextName:STALL10_NAMES[Math.min(9,lv)]?STALL10_NAMES[Math.min(9,lv)][1]:"已登顶"};
+  }
   function today(){var d=new Date();return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate()}
   // CY3：统一渠道/推荐码读取与透传，打通主游戏→衍生游戏的裂变链
   function hParam(n){try{var s=(location.search||'').replace(/^\?/,'').split('&');for(var i=0;i<s.length;i++){var p=s[i].split('=');if(decodeURIComponent(p[0])===n)return decodeURIComponent(p[1]||'')}}catch(e){}return ''}
@@ -2384,7 +2392,8 @@
     var weathers=[["☀️ 晴",0],["⛅ 多云",0],["🌧️ 雨",-3],["🌙 凉风",1]];
     var w=weathers[Math.floor(Math.random()*weathers.length)];
     $("weather").textContent=w[0];$("crowd").textContent=w[1]>0?"旺盛":w[1]<0?"较少":"正常";
-    $("greet").textContent=S.day===1?"今晚，去哪儿摆？":"第 "+S.day+" 天了，继续加油！";
+    var hStage=hStallStage(PLAT.shared.totalRevenue||0);
+    $("greet").textContent=(S.day===1?"今晚，去哪儿摆？":"第 "+S.day+" 天了，继续加油！")+" · "+hStage.em+hStage.name+" "+hStage.level+"/10";
 
     // 摊位
     var sg=$("stallGrid");sg.innerHTML="";
@@ -2453,6 +2462,13 @@
     renderTasks();
     save();
   }
+  // v10.5 参数分层：库存批次明细默认折叠，新手只看租金/成本/保本份数
+  var stockAdvBtn=$("stockAdvBtn");
+  if(stockAdvBtn)stockAdvBtn.onclick=function(){
+    var detail=$("yStockBatchList");
+    this.classList.toggle("open");if(detail)detail.classList.toggle("open");
+    SFX.play("click");
+  };
   $("yStockMinus").onclick=function(){yStock=Math.max(1,yStock-1);renderHome()};
   $("yStockPlus").onclick=function(){yStock=Math.min(40,yStock+1);renderHome()};
   $("yStockBuyBtn").onclick=function(){
@@ -2931,7 +2947,10 @@
     updateTask("profit",Math.max(0,profit));
     var taskReward=claimTasksIfDone();
     if(taskReward>0){S.coins+=taskReward;SFX.play('levelup')}
+    var hStageBefore=hStallStage(S.totalRevenue||0).level;
     S.totalRevenue+=G.revenue;
+    var hStageAfter=hStallStage(S.totalRevenue||0);
+    if(hStageAfter.level>hStageBefore){toast("🔨 首摊升级："+hStageAfter.name+" "+hStageAfter.level+"/10");SFX.play("levelup")}
     S.totalCustomers+=G.sold;
     if(profit>S.best)S.best=profit;
     // 口碑：好评拉动 - 走人惩罚（流失≥3才生效，每多2人扣0.1，封顶0.5，有明确归因）
@@ -4717,6 +4736,7 @@
       if(G.blastEventAt[k])return;
       G.blastEventAt[k]=1;
       var pool=[
+        {em:"📸",t:"网红路过",x:"镜头对准你的摊子，今晚可能被更多人看见。",a:[{label:"笑着比个手势",sub:"本晚流水+50%",run:function(){var bonus=Math.min(30,Math.max(6,Math.round((G.revenue||0)*0.5)));G.bonusCoin=(G.bonusCoin||0)+bonus;toast("📸 被拍到了！流水 +"+bonus)}},{label:"低头专心出餐",sub:"心境+1",run:function(){hEmotionAdd(1);toast("🔥 不追镜头，追火候")}}]},
         {em:"🧺",t:"邻摊借伞",x:"隔壁摊主递来一把伞，说今晚风大。",a:[{label:"接过来，请他一杯茶",sub:"心境+2",run:function(){hEmotionAdd(2);toast("☔ 人情味也是本钱")}},{label:"婉拒，专心出摊",sub:"收入+2",run:function(){G.bonusCoin=(G.bonusCoin||0)+2;toast("🪙 稳住节奏也是本事")}}]},
         {em:"🎒",t:"学生多买一份",x:"放学路过的学生说要带一份给同桌。",a:[{label:"按原价出",sub:"收入+6",run:function(){G.bonusCoin=(G.bonusCoin||0)+6;toast("🎒 多卖一份，多一份底气")}},{label:"送一句加油",sub:"口碑+0.03",run:function(){S.rep=Math.min(5,S.rep+0.03);toast("🌱 好话不花钱，却值钱")}}]},
         {em:"🌧",t:"一阵急雨",x:"雨点砸在棚上，客人开始往里挤。",a:[{label:"把座位让出来",sub:"客流+1，心境+1",run:function(){G.bonusTraffic=(G.bonusTraffic||0)+1;hEmotionAdd(1);toast("🌧 棚下多了一桌人")}},{label:"先护住食材",sub:"食材损耗-2",run:function(){G.ingredientCost=Math.max(0,(G.ingredientCost||0)-2);toast("🧺 保住食材，也保住明晚")}}]}
@@ -4768,6 +4788,7 @@
         if(s.tutorialArmed&&!S.firstBiteDone){
           G.micro=true;G.duration=Math.min(G.duration||60,30);s.tutorialArmed=0;save();
           toast("🎓 新手试摊：30 秒 · 3 位顾客 · 完成送 50 金币");
+          if($("nightTraffic"))$("nightTraffic").textContent="新手三步：①点顾客 ②火候点3次 ③收钱看升级";
         }
         track("round_enter");
       };
@@ -4788,6 +4809,7 @@
       var oldEnd=endDay;
       endDay=function(){
         var s=bState(),completedDay=PLAT.scenes.yeshi.day||1,micro=!!(G&&G.micro);
+        var before=PLAT.shared.coins||0;
         if(oldEnd)oldEnd.call(this);
         var profit=parseInt((($("resProfit").textContent)||"0").replace(/[^0-9\-]/g,""),10)||0;
         s.rank.push({day:completedDay,profit:profit,at:today()});

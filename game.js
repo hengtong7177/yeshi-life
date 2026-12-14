@@ -349,6 +349,7 @@ function openCook(c) {
 function doCook() {
   if (!cook) return;
   var c = cook.customer;
+  var stageBefore = core.stallStage(save, stats && stats.gross || 0).level;
   var protectedFirst = save.scene.day === 1 && stats.sold === 0 && !(save.shared.bestCombo || 0);
   // 第二批：首日宽金区，后续也略放宽；首单保护仍必吃一次"锅气冲天"
   var r = protectedFirst ? core.judgeCook(50, 5, 10) : core.judgeCook(cook.pos, save.shared.rep, cookTolerancePts());
@@ -370,7 +371,7 @@ function doCook() {
   var g = core.GOODS[save.scene.shelf];
   var batch = core.consumeStock(save, save.scene.shelf);
   if (!batch) { note('没货了'); resumeCustomerPatience(); scene = 'play'; cook = null; return; }
-  var income = 0, qualityText = '';
+  var income = 0, qualityText = '', upgradeText = '';
   if (fails >= 2) {
     stats.bad++; stats.combo = 0;
     qualityText = '三段砸了两段：火候没跟住，这份砸了';
@@ -384,6 +385,17 @@ function doCook() {
     if (c.want === save.scene.shelf) income += 2;
     if (stats.combo >= 3) income += 5;
     stats.gross += income; stats.foodCost += batch.cost; stats.sold++;
+    var stageNow = core.stallStage(save, stats.gross);
+    if (stageNow.level > stageBefore) {
+      var bsStage = core.ensureBlast(save);
+      if (!bsStage.firstUpgrade) {
+        bsStage.firstUpgrade = 1;
+        core.saveSave(save);
+        core.blastTrack(save, 'first_upgrade');
+        beep('levelup');
+        upgradeText = ' · 🔨 首摊升级：' + stageNow.name + ' ' + stageNow.level + '/10';
+      }
+    }
     if (r.perfect) stats.perfect++;
     save.shared.coins += income; stats.paidOut = (stats.paidOut || 0) + income;
     if (wokQi) {
@@ -396,6 +408,7 @@ function doCook() {
       qualityText = (protectedFirst ? '开张大吉·完美出锅 +' : (r.perfect ? '完美出锅 +' : '出锅 +')) + income;
       if (protectedFirst) firstPerfectFx = Date.now() + 1000; // 首单完美：摊灯全亮演出
     }
+    if (upgradeText) qualityText += upgradeText;
     if (c.want === save.scene.shelf) qualityText += ' · 正合口味';
     if (stats.combo >= 3) qualityText += ' · 连击×' + stats.combo;
     if (c.rare && c.bonus > 0) {
@@ -921,6 +934,14 @@ function blastMicroEvent() {
   stats.blastEventAt[k] = 1;
   core.blastTrack(save, 'micro_event');
   var pool = [
+    { em: '📸', t: '网红路过', x: '镜头对准你的摊子，今晚可能被更多人看见。', a: [
+      { label: '笑着比个手势', sub: '本晚流水+50%', run: function () {
+        var bonus = Math.min(30, Math.max(6, Math.round((stats.gross || 0) * 0.5)));
+        stats.gross += bonus; stats.paidOut = (stats.paidOut || 0) + bonus; save.shared.coins += bonus;
+        note('📸 被拍到了！流水 +' + bonus);
+      } },
+      { label: '低头专心出餐', sub: '心境+1', run: function () { core.applyEmotion(save, 1); note('🔥 不追镜头，追火候'); } }
+    ] },
     { em: '🧺', t: '邻摊借伞', x: '隔壁摊主递来一把伞，说今晚风大。', a: [
       { label: '接过来，请他一杯茶', sub: '心境+2', run: function () { core.applyEmotion(save, 2); note('☔ 人情味也是本钱'); } },
       { label: '婉拒，专心出摊', sub: '收入+2', run: function () { save.shared.coins += 2; note('🪙 稳住节奏也是本事'); } }
@@ -1069,6 +1090,8 @@ function renderHome(pad, top) {
   ui.text('经营一夜，揭开一页城角秘闻', W / 2, top + 40, 12, ui.colors.gold, 'center');
   ui.rect(W / 2 - 124, top + 56, 248, 26, 15, ui.colors.panel2);
   ui.text(tier.em + ' ' + tier.name + ' · ' + tier.sub, W / 2, top + 69, 12, ui.colors.gold, 'center', true);
+  var stallStageNow = core.stallStage(save, stats && stats.gross || 0);
+  ui.text(stallStageNow.em + ' 首摊 ' + stallStageNow.level + '/10 ' + stallStageNow.name + ' · 下一阶 ' + stallStageNow.nextName, W / 2, top + 86, 10, ui.colors.gold, 'center', true);
   var blastState = core.ensureBlast(save);
   ui.text('🎟️' + blastState.tickets + ' · 🔥' + blastState.sign.step + '/7', W - pad, top + 69, 11, ui.colors.gold, 'right', true);
 
@@ -1315,6 +1338,9 @@ function renderPlay(pad, top) {
   ui.text('营业中 · 剩余 ' + Math.ceil(stats.timeLeft) + 's', pad, top + 10, 18, ui.colors.gold, 'left', true);
   ui.text('流水 +' + stats.gross + ' · 卖出 ' + stats.sold + ' · 连击×' + stats.combo, W - pad, top + 10, 13, ui.colors.text, 'right');
   ui.text(stats.streetText, pad, top + 34, 12, stats.trafficBonus >= 0 ? ui.colors.green : ui.colors.red);
+  var playStage = core.stallStage(save, stats && stats.gross || 0);
+  ui.text(playStage.em + ' 首摊 ' + playStage.level + '/10 ' + playStage.name + ' · ' + playStage.tip, pad, top + 54, 11, ui.colors.gold);
+  if (stats.micro && !core.ensureBlast(save).tutorialDone) ui.text('新手三步：①点顾客 ②火候点3次 ③收钱看升级', W / 2, top + 70, 11, ui.colors.text, 'center', true);
 
   var stallY = H - 220;
   ui.rect(W / 2 - 90, stallY, 180, 70, 14, ui.colors.panel2);

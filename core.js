@@ -163,6 +163,34 @@ var STALLS = [
   { name: '中坊市口', rent: 80, flow: 22, unlock: 500 }
 ];
 
+// V1.0 新手极速线：首摊十阶（由累计营收派生，不新增存档字段）
+var STALL_STAGE_MARKS = [0, 40, 80, 140, 220, 320, 440, 580, 740, 920];
+var STALL_STAGES = [
+  { em: '🪵', name: '破木摊', tip: '旧木桌、一盏灯' },
+  { em: '🏮', name: '亮灯摊', tip: '多挂一盏灯笼' },
+  { em: '🪧', name: '新招牌', tip: '“老巷烤串”亮出来了' },
+  { em: '🪑', name: '加板凳', tip: '客人愿意多坐一会儿' },
+  { em: '🔥', name: '旺炭火', tip: '出餐更快、火光更旺' },
+  { em: '🍢', name: '加小桌', tip: '同时招待更多人' },
+  { em: '🧧', name: '挂红布', tip: '特色街坊开始常来' },
+  { em: '👃', name: '香味升级', tip: '基础收益更香' },
+  { em: '⭐', name: '夜市星级', tip: '打卡事件容易触发' },
+  { em: '✨', name: '招牌发光', tip: '第一阶段视觉蜕变完成' }
+];
+function stallStage(save, liveGross) {
+  var rev = Math.max(0, Number(save && save.shared && save.shared.totalRevenue) || 0)
+    + Math.max(0, Number(liveGross) || 0);
+  var lv = 1;
+  for (var i = 1; i < STALL_STAGE_MARKS.length; i++) if (rev >= STALL_STAGE_MARKS[i]) lv = i + 1;
+  var cur = STALL_STAGES[lv - 1], next = STALL_STAGES[lv] || null;
+  var lo = STALL_STAGE_MARKS[lv - 1], hi = STALL_STAGE_MARKS[lv] || lo;
+  return {
+    level: lv, total: 10, name: cur.name, em: cur.em, tip: cur.tip, rev: rev,
+    nextName: next ? next.name : '已登顶', nextMark: next ? hi : null,
+    pct: next ? Math.max(0, Math.min(100, Math.round((rev - lo) * 100 / Math.max(1, hi - lo)))) : 100
+  };
+}
+
 var TASKS = [
   { id: 'sold', em: '🍜', title: '售出六份烟火', goal: 6, reward: 20 },
   { id: 'perfect', em: '🔥', title: '火候三成', goal: 3, reward: 30 },
@@ -1497,7 +1525,7 @@ function blastFive(save) {
 
 module.exports = {
   Store: Store, todayKey: todayKey, DEF_SHARED: DEF_SHARED, defaultSave: defaultSave, loadSave: loadSave, saveSave: saveSave,
-  GOODS: GOODS, STALLS: STALLS, isGoodUnlocked: isGoodUnlocked,
+  GOODS: GOODS, STALLS: STALLS, STALL_STAGES: STALL_STAGES, stallStage: stallStage, isGoodUnlocked: isGoodUnlocked,
   addStock: addStock, stockQty: stockQty, consumeStock: consumeStock, expireStock: expireStock,
   TASKS: TASKS, ensureDayState: ensureDayState, updateTask: updateTask, taskProgress: taskProgress, tasksAllDone: tasksAllDone, claimTasks: claimTasks,
   REGULARS: REGULARS, RARE: RARE, addBond: addBond, MYSTERY_STORY: MYSTERY_STORY, mysteryStage: mysteryStage,
