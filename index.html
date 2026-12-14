@@ -158,6 +158,9 @@
   @keyframes custLeave{to{opacity:0;transform:translateX(var(--to,60px)) translateY(10px) scale(.7)}}
   .customer:active{transform:scale(1.2)}
   .customer.impatient{animation:bob .45s ease-in-out infinite}
+  .customer.guide::after{content:"";position:absolute;inset:-7px;border:2px solid var(--gold);border-radius:15px;pointer-events:none;animation:guideHalo 1.05s ease-in-out infinite}
+  .customer.guide .order-tag::after{content:"点我";display:block;font-size:9px;color:#8a5a00;line-height:1}
+  @keyframes guideHalo{0%{transform:scale(.92);opacity:.45}50%{transform:scale(1.08);opacity:1}100%{transform:scale(.92);opacity:.45}}
   .customer .bubble{
     position:absolute;top:-28px;left:50%;transform:translateX(-50%);
     background:#fff;color:#222;border-radius:10px;padding:3px 7px;font-size:16px;white-space:nowrap;
@@ -266,6 +269,8 @@
     display:none;flex-direction:column;align-items:center;justify-content:center;padding:24px;
   }
   #cookModal.on{display:flex}
+  #cookModal.guide #cookBtn{outline:3px solid var(--gold);box-shadow:0 0 0 5px rgba(255,207,92,.18),0 0 22px rgba(255,207,92,.55);animation:guideBtn 1s ease-in-out infinite}
+  @keyframes guideBtn{0%,100%{transform:scale(1)}50%{transform:scale(1.04)}}
   .cook-title{font-size:15px;color:var(--sub);margin-bottom:6px}
   .cook-food{font-size:44px;margin-bottom:20px}
   .track{
@@ -1203,10 +1208,10 @@
 
   /* ---------- 钩子系统：常客羁绊 / 章节 / 稀有客人 ---------- */
   var REGULARS=[
-    {id:"laozhang",em:"👴",name:"巷尾张伯",lines:["还是老样子，来份家常的。","我孙女说你这儿的最好吃。","今天多给你带了个自己种的瓜。"],reward:"巷尾张伯成了你的忠实顾客，每晚必来，客流+1",style:{skin:"#e6b98c",hair:"#d8d2c8",hairStyle:"short",shirt:"#4a7a6a",pants:"#3a3a3a",acc:""}},
-    {id:"xiaomei",em:"👩‍🎓",name:"灯下阿楣",lines:["加班到现在，饿死了～","今天发了工资，要好好犒劳自己！","下周我可能就调走了，会想你的。"],reward:"灯下阿楣把你推荐给了同事，人缘小涨",style:{skin:"#f7d2ab",hair:"#241a12",hairStyle:"long",shirt:"#ef6f9c",pants:"#3b3b52",acc:"bag"}},
-    {id:"xiaoming",em:"🧑‍🏫",name:"砚生明哥",lines:["辅导班下课，顺路过来。","给我留一份，老规矩。","你家东西实在，我信得过。"],reward:"砚生明哥介绍了学生家长来，回头客增多",style:{skin:"#f2c39a",hair:"#241a12",hairStyle:"short",shirt:"#5a7ec2",pants:"#2c4a3a",acc:"cap"}},
-    {id:"ayi",em:"👵",name:"邻家李婶",lines:["小伙子，今天生意咋样？","我家那口子就爱吃你这口。","天冷了，你也早点收摊。"],reward:"邻家李婶天天来唠嗑，把你的摊子当成了第二个家",style:{skin:"#eab38a",hair:"#c9c3b8",hairStyle:"bun",shirt:"#c861a6",pants:"#4a3a5e",acc:"skirt"}}
+    {id:"laozhang",em:"👴",name:"巷尾张伯",fav:"shaobing",lines:["还是老样子，来份家常的。","我孙女说你这儿的最好吃。","今天多给你带了个自己种的瓜。"],reward:"巷尾张伯成了你的忠实顾客，每晚必来，客流+1",style:{skin:"#e6b98c",hair:"#d8d2c8",hairStyle:"short",shirt:"#4a7a6a",pants:"#3a3a3a",acc:""}},
+    {id:"xiaomei",em:"👩‍🎓",name:"灯下阿楣",fav:"naicha",lines:["加班到现在，饿死了～","今天发了工资，要好好犒劳自己！","下周我可能就调走了，会想你的。"],reward:"灯下阿楣把你推荐给了同事，人缘小涨",style:{skin:"#f7d2ab",hair:"#241a12",hairStyle:"long",shirt:"#ef6f9c",pants:"#3b3b52",acc:"bag"}},
+    {id:"xiaoming",em:"🧑‍🏫",name:"砚生明哥",fav:"jianbing",lines:["辅导班下课，顺路过来。","给我留一份，老规矩。","你家东西实在，我信得过。"],reward:"砚生明哥介绍了学生家长来，回头客增多",style:{skin:"#f2c39a",hair:"#241a12",hairStyle:"short",shirt:"#5a7ec2",pants:"#2c4a3a",acc:"cap"}},
+    {id:"ayi",em:"👵",name:"邻家李婶",fav:"tanghulu",lines:["小伙子，今天生意咋样？","我家那口子就爱吃你这口。","天冷了，你也早点收摊。"],reward:"邻家李婶天天来唠嗑，把你的摊子当成了第二个家",style:{skin:"#eab38a",hair:"#c9c3b8",hairStyle:"bun",shirt:"#c861a6",pants:"#4a3a5e",acc:"skirt"}}
   ];
   var RARE=[
     {id:"foodcritic",em:"🌟",name:"踏巷食评客",bonus:88,text:"一位食评客悄悄来尝了一口，当场加了你的微信，说要帮你宣传！"},
@@ -2619,6 +2624,7 @@
     var slot=free.length?free[Math.floor(Math.random()*free.length)]:QUEUE_SLOTS[G.customers.length%QUEUE_SLOTS.length];
     var d=document.createElement("div");
     d.className="customer";
+    if(G&&G.micro&&!S.firstBiteDone)d.classList.add("guide");
     d.style.left=slot+"%";
     d.style.setProperty('--from',(slot<42?-70:70)+'px');
     d.innerHTML='<div class="order-tag">'+(regular?'💬':G.food.em)+'</div><div class="patience"><i></i></div>'+personFor(em);
@@ -2697,13 +2703,14 @@
     $("perfect").style.left=firstBite?"0%":(center-5)+"%";$("perfect").style.width=firstBite?"100%":"10%";
     cookTarget=center;cookPos=0;cookDir=1;
     $("cookModal").classList.add("on");
+    if(G&&G.micro&&!S.firstBiteDone)$("cookModal").classList.add("guide");else $("cookModal").classList.remove("guide");
     clearInterval(cookTimer);
     cookTimer=setInterval(function(){cookPos+=cookDir*2.6;if(cookPos>=100){cookPos=100;cookDir=-1}if(cookPos<=0){cookPos=0;cookDir=1}$("marker").style.left=cookPos+"%"},16);
   }
   $("cookBtn").onclick=function(){
     clockResume(G); // 服务完成，营业钟与耐心恢复流动
     var hStageBefore=hStallStage((S.totalRevenue||0)+(G&&G.revenue||0)).level;
-    clearInterval(cookTimer);$("cookModal").classList.remove("on");
+    clearInterval(cookTimer);$("cookModal").classList.remove("on");$("cookModal").classList.remove("guide");
     var diff=Math.abs(cookPos-cookTarget);
     // CY3：手艺成长真实拓宽完美/良好判定窗口（最多各 +10 个百分点），成长可被玩家感知
     var tol=hCraftTolerance(),perfectWin=5+tol*50,goodWin=17+tol*50;
@@ -3113,10 +3120,10 @@
     $("bondProgress").textContent=metCount+"/"+REGULARS.length;
     var bl=$("bondList");bl.innerHTML="";
     REGULARS.forEach(function(r){
-      var n=bonds[r.id]||0,stage=n>=3?"熟悉":n>=1?"面熟":"陌生人";
+      var n=bonds[r.id]||0,stage=n>=3?"熟悉":n>=1?"面熟":"陌生人",fav=FOODS[r.fav]?FOODS[r.fav].name:"家常口味";
       var d=document.createElement("div");d.className="achv"+(n>0?" got":"");
       d.innerHTML='<div class="em">'+r.em+'</div><div style="flex:1"><div class="nm">'+r.name+' <span class="sub">· '+stage+'</span></div>'+
-        '<div class="ds">'+(n>0?("见过 "+n+" 次"+(n>=3?" · "+r.reward:"")):"还没见过这位街坊")+'</div></div>';
+        '<div class="ds">偏爱 '+fav+' · '+(n>0?("见过 "+n+" 次"+(n>=3?" · "+r.reward:"")):"还没见过这位街坊")+'</div></div>';
       bl.appendChild(d);
     });
   }
@@ -4037,7 +4044,7 @@
       var need=Math.max(0,Math.ceil((rent+ingredient+6-tips-(G.revenue||0))/margin));
       $("cyLiveNet").textContent=(net>=0?"✅ 已回本 · 今晚净额 +":"⚠️ 还没回本 · 今晚净额 ")+net+" 元"+(need?" · 约再卖 "+need+" 份":"");
       $("cyLiveNet").style.color=net>=0?"var(--green)":"var(--red)";
-      $("cyLiveTip").textContent=(G.customers&&G.customers.length?("排队 "+G.customers.length+" 人 · "):"")+(PLAT.shared.autoMode?"自动经营正在接客与控火":"点顾客接单，卡准火候出锅");
+      $("cyLiveTip").textContent=(G.customers&&G.customers.length?("排队 "+G.customers.length+" 人 · "):"")+(PLAT.shared.autoMode?"自动经营正在接客与控火":"点顾客接单，卡准火候出锅")+" · 金币开摊 / 手艺成长永不清零";
     }
     setInterval(function(){
       try{cyUpdateLive();cyFireNightEvent();cyAutoTick()}catch(e){}
@@ -4794,7 +4801,7 @@
         if(s.tutorialArmed&&!S.firstBiteDone){
           G.micro=true;G.duration=Math.min(G.duration||60,30);s.tutorialArmed=0;save();
           toast("🎓 新手试摊：30 秒 · 3 位顾客 · 完成送 50 金币");
-          if($("nightTraffic"))$("nightTraffic").textContent="新手三步：①点顾客 ②卡准火候出锅 ③收钱看升级";
+          if($("nightTraffic"))$("nightTraffic").textContent="新手三步：①点高亮顾客 ②卡准火候出锅 ③收钱看升级";
         }
         track("round_enter");
       };
@@ -4867,7 +4874,7 @@
           if(bs&&!S.firstBiteDone){bs.tutorialArmed=1;if(window.YESHI_BLAST.track)window.YESHI_BLAST.track("tutorial_arm")}
         }catch(e){}
         var op=$("openBtn");if(op)op.click();
-        if($("play")&&$("play").classList.contains("on"))toast("🔥 已生火开摊：点顾客 → 卡火候出锅 → 收钱看升级");
+        if($("play")&&$("play").classList.contains("on"))toast("🔥 已生火开摊：点高亮顾客 → 卡火候出锅 → 收钱看升级");
         else toast("⚡ 已备好摊：按提示补货或补本钱后开门");
       }catch(e){
         try{renderHome();show("home")}catch(_e){}

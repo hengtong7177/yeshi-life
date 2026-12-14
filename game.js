@@ -1340,14 +1340,15 @@ function renderPlay(pad, top) {
   ui.text(stats.streetText, pad, top + 34, 12, stats.trafficBonus >= 0 ? ui.colors.green : ui.colors.red);
   var playStage = core.stallStage(save, stats && stats.gross || 0);
   ui.text(playStage.em + ' 首摊 ' + playStage.level + '/10 ' + playStage.name + ' · ' + playStage.tip, pad, top + 54, 11, ui.colors.gold);
-  if (stats.micro && !core.ensureBlast(save).tutorialDone) ui.text('新手三步：①点顾客 ②火候点3次 ③收钱看升级', W / 2, top + 70, 11, ui.colors.text, 'center', true);
+  var guideTutorial = !!(stats.micro && !core.ensureBlast(save).tutorialDone);
+  if (guideTutorial) ui.text('新手三步：①点发光顾客 ②火候点3次 ③收钱看升级', W / 2, top + 70, 11, ui.colors.text, 'center', true);
 
   var stallY = H - 220;
   ui.rect(W / 2 - 90, stallY, 180, 70, 14, ui.colors.panel2);
   ui.text('🍳 我的摊位', W / 2, stallY + 24, 15, ui.colors.gold, 'center', true);
   ui.text(g.name + ' · 剩 ' + core.stockQty(save, save.scene.shelf) + ' 份', W / 2, stallY + 50, 13, ui.colors.text, 'center');
 
-  ui.text('排队 ' + customers.length + ' 人 · 点顾客接单（看头顶想吃什么）', pad, stallY - 30, 13, ui.colors.sub);
+  ui.text('排队 ' + customers.length + ' 人 · 点顾客 · 金币开摊 / 成长不清零', pad, stallY - 30, 12, ui.colors.sub);
   for (var i = 0; i < customers.length; i++) {
     var c = customers[i];
     var cx = pad + 12 + i * ((W - 2 * pad - 24) / 4);
@@ -1355,6 +1356,10 @@ function renderPlay(pad, top) {
     var pct = core.customerPatiencePct(c, Date.now());
     var face = c.rare ? c.rare.em : (c.regular ? c.regular.em : '🧍');
     var want = c.want && core.GOODS[c.want] ? core.GOODS[c.want].emoji : '想买';
+    if (guideTutorial && i === 0) {
+      var halo = (0.28 + 0.22 * (0.5 + 0.5 * Math.sin(Date.now() / 220))).toFixed(2);
+      ui.rect(cx - 5, cy - 5, 70, 86, 13, 'rgba(255,207,92,' + halo + ')');
+    }
     ui.rect(cx, cy, 60, 76, 10, c.rare ? '#5a4524' : ui.colors.panel);
     ui.text(face, cx + 30, cy + 24, 25, ui.colors.text, 'center');
     ui.text(want, cx + 30, cy + 48, 11, c.rare ? ui.colors.gold : ui.colors.sub, 'center');
@@ -1408,6 +1413,10 @@ function renderCook(pad) {
   ui.text('绿区成功 · 金区完美 · 三连金=锅气冲天×3', W / 2, by + 58, 13, ui.colors.sub, 'center');
   var cr = core.craftRank(save);
   ui.text('🧑‍🍳 ' + cr.name + ' · ' + cr.sub, W / 2, by + 80, 12, ui.colors.gold, 'center');
+  if (stats.micro && !core.ensureBlast(save).tutorialDone) {
+    var cookHalo = (0.26 + 0.24 * (0.5 + 0.5 * Math.sin(Date.now() / 200))).toFixed(2);
+    ui.rect(W / 2 - 108, H / 2 + 78, 216, 68, 18, 'rgba(255,207,92,' + cookHalo + ')');
+  }
   ui.button(stageName + '！(' + Math.min(3, (cook.stage || 0) + 1) + '/3)', W / 2 - 100, H / 2 + 86, 200, 52, doCook, { fill: ui.colors.gold, color: '#1a1200', size: 20 });
 }
 

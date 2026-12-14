@@ -198,10 +198,10 @@ var TASKS = [
 ];
 
 var REGULARS = [
-  { id: 'laozhang', em: '👴', name: '巷尾张伯', lines: ['还是老样子，来份家常的。', '我孙女说你这儿的最好吃。'], reward: '巷尾张伯成了你的忠实顾客，客流+1' },
-  { id: 'xiaomei', em: '👩', name: '灯下阿楣', lines: ['加班到现在，饿死了～', '今天发了工资，要好好犒劳自己！'], reward: '灯下阿楣把你推荐给了同事，人缘小涨' },
-  { id: 'xiaoming', em: '🧑', name: '砚生明哥', lines: ['辅导班下课，顺路过来。', '给我留一份，老规矩。'], reward: '砚生明哥介绍了学生家长来，回头客增多' },
-  { id: 'ayi', em: '👵', name: '邻家李婶', lines: ['小伙子，今天生意咋样？', '天冷了，你也早点收摊。'], reward: '邻家李婶天天来唠嗑，把你的摊子当成了第二个家' }
+  { id: 'laozhang', em: '👴', name: '巷尾张伯', fav: 'shaobing', lines: ['还是老样子，来份家常的。', '我孙女说你这儿的最好吃。'], reward: '巷尾张伯成了你的忠实顾客，客流+1' },
+  { id: 'xiaomei', em: '👩', name: '灯下阿楣', fav: 'naicha', lines: ['加班到现在，饿死了～', '今天发了工资，要好好犒劳自己！'], reward: '灯下阿楣把你推荐给了同事，人缘小涨' },
+  { id: 'xiaoming', em: '🧑', name: '砚生明哥', fav: 'jianbing', lines: ['辅导班下课，顺路过来。', '给我留一份，老规矩。'], reward: '砚生明哥介绍了学生家长来，回头客增多' },
+  { id: 'ayi', em: '👵', name: '邻家李婶', fav: 'tanghulu', lines: ['小伙子，今天生意咋样？', '天冷了，你也早点收摊。'], reward: '邻家李婶天天来唠嗑，把你的摊子当成了第二个家' }
 ];
 
 var RARE = [
@@ -600,6 +600,7 @@ function makeCustomer(patienceMs, now, save) {
       var r = REGULARS[Math.floor(Math.random() * REGULARS.length)];
       c.regular = r;
       c.line = r.lines[Math.floor(Math.random() * r.lines.length)];
+      if (r.fav && GOODS[r.fav]) c.want = r.fav;
     }
     maybeRare(save, c);
   }
