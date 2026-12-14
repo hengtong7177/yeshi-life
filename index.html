@@ -2022,6 +2022,7 @@
     for(var i=1;i<STALL10_MARKS.length;i++)if(rev>=STALL10_MARKS[i])lv=i+1;
     return {level:lv,em:STALL10_NAMES[lv-1][0],name:STALL10_NAMES[lv-1][1],nextName:STALL10_NAMES[Math.min(9,lv)]?STALL10_NAMES[Math.min(9,lv)][1]:"已登顶"};
   }
+  var hStageAnnounced=1;
   function today(){var d=new Date();return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate()}
   // CY3：统一渠道/推荐码读取与透传，打通主游戏→衍生游戏的裂变链
   function hParam(n){try{var s=(location.search||'').replace(/^\?/,'').split('&');for(var i=0;i<s.length;i++){var p=s[i].split('=');if(decodeURIComponent(p[0])===n)return decodeURIComponent(p[1]||'')}}catch(e){}return ''}
@@ -2515,7 +2516,9 @@
     showCombo(0);
     var bossMap={corner:"🧑‍🍳",school:"👩‍🍳",square:"👨‍🍳",temple:"🧑‍🍳"};
     $("stallBoss").textContent=bossMap[st.id]||"🧑‍🍳";
-    $("stallSign").textContent=st.name;
+    hStageAnnounced=hStallStage(S.totalRevenue||0).level;
+    var hStageOpen=hStallStage(S.totalRevenue||0);
+    $("stallSign").textContent=st.name+" · "+hStageOpen.em+hStageOpen.name+" "+hStageOpen.level+"/10";
     $("earnLive").textContent="+0 元";
     $("eventLayer").innerHTML="";
     var qc0=$("queueCaption");if(qc0)qc0.textContent="🧍 排队中 0 人 · 点顾客接单";
@@ -2699,6 +2702,7 @@
   }
   $("cookBtn").onclick=function(){
     clockResume(G); // 服务完成，营业钟与耐心恢复流动
+    var hStageBefore=hStallStage((S.totalRevenue||0)+(G&&G.revenue||0)).level;
     clearInterval(cookTimer);$("cookModal").classList.remove("on");
     var diff=Math.abs(cookPos-cookTarget);
     // CY3：手艺成长真实拓宽完美/良好判定窗口（最多各 +10 个百分点），成长可被玩家感知
@@ -2740,6 +2744,9 @@
     f.style.left=(30+Math.random()*40)+"%";f.style.top="45%";
     $("stage").appendChild(f);setTimeout(function(){if(f.parentNode)f.parentNode.removeChild(f)},1000);
     $("earnLive").textContent="+"+G.revenue+" 元";
+    var hStageAfter=hStallStage((S.totalRevenue||0)+(G.revenue||0));
+    if($("stallSign")&&G.stall)$("stallSign").textContent=G.stall.name+" · "+hStageAfter.em+hStageAfter.name+" "+hStageAfter.level+"/10";
+    if(hStageAfter.level>hStageBefore&&hStageAfter.level>hStageAnnounced){hStageAnnounced=hStageAfter.level;toast("🔨 首摊升级："+hStageAfter.name+" "+hStageAfter.level+"/10");SFX.play("levelup")}
     // 每日任务进度
     updateTask("sold",G.sold);
     updateTask("perfect",G.perfect);
@@ -2947,10 +2954,9 @@
     updateTask("profit",Math.max(0,profit));
     var taskReward=claimTasksIfDone();
     if(taskReward>0){S.coins+=taskReward;SFX.play('levelup')}
-    var hStageBefore=hStallStage(S.totalRevenue||0).level;
     S.totalRevenue+=G.revenue;
     var hStageAfter=hStallStage(S.totalRevenue||0);
-    if(hStageAfter.level>hStageBefore){toast("🔨 首摊升级："+hStageAfter.name+" "+hStageAfter.level+"/10");SFX.play("levelup")}
+    if(hStageAfter.level>hStageAnnounced){hStageAnnounced=hStageAfter.level;toast("🔨 首摊升级："+hStageAfter.name+" "+hStageAfter.level+"/10");SFX.play("levelup")}
     S.totalCustomers+=G.sold;
     if(profit>S.best)S.best=profit;
     // 口碑：好评拉动 - 走人惩罚（流失≥3才生效，每多2人扣0.1，封顶0.5，有明确归因）
@@ -4788,7 +4794,7 @@
         if(s.tutorialArmed&&!S.firstBiteDone){
           G.micro=true;G.duration=Math.min(G.duration||60,30);s.tutorialArmed=0;save();
           toast("🎓 新手试摊：30 秒 · 3 位顾客 · 完成送 50 金币");
-          if($("nightTraffic"))$("nightTraffic").textContent="新手三步：①点顾客 ②火候点3次 ③收钱看升级";
+          if($("nightTraffic"))$("nightTraffic").textContent="新手三步：①点顾客 ②卡准火候出锅 ③收钱看升级";
         }
         track("round_enter");
       };
@@ -4856,7 +4862,13 @@
         var y=PLAT.scenes.yeshi;
         if(yStockOf("jianbing",y.day)<3){addYStock("jianbing",5);save()}
         renderHome();show("home");
-        toast("⚡ 已直接开摊：身份与转职可稍后再选，无需登录");
+        try{
+          var bs=window.YESHI_BLAST&&window.YESHI_BLAST.state?window.YESHI_BLAST.state():null;
+          if(bs&&!S.firstBiteDone){bs.tutorialArmed=1;if(window.YESHI_BLAST.track)window.YESHI_BLAST.track("tutorial_arm")}
+        }catch(e){}
+        var op=$("openBtn");if(op)op.click();
+        if($("play")&&$("play").classList.contains("on"))toast("🔥 已生火开摊：点顾客 → 卡火候出锅 → 收钱看升级");
+        else toast("⚡ 已备好摊：按提示补货或补本钱后开门");
       }catch(e){
         try{renderHome();show("home")}catch(_e){}
       }

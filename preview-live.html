@@ -43,10 +43,11 @@ function load(primary, alt, name) {
     .catch(function (e) { if (cached) return cached; throw e; });
 }
 Promise.all([
-  load('config.js', 'js/config.js', 'config'),
-  load('ui.js', 'js/ui.js', 'ui'),
-  load('core.js', 'js/core.js', 'core'),
-  load('game.js', 'game.js', 'game')
+  // 第二批：本地预览优先 L1 当前内核；线上若未上传 L1 目录则回退根目录发布文件。
+  load('L1_发布包/js/config.js', 'config.js', 'config'),
+  load('L1_发布包/js/ui.js', 'ui.js', 'ui'),
+  load('L1_发布包/js/core.js', 'core.js', 'core'),
+  load('L1_发布包/game.js', 'game.js', 'game')
 ]).then(function (t) {
   if ((t[2] || '').indexOf('DEPLOY_GUARD_ROOT_LEGACY_V1') >= 0 || (t[3] || '').indexOf('DEPLOY_GUARD_ROOT_LEGACY_V1') >= 0) {
     throw new Error('检测到根目录旧版防回滚标记，请改用 L1_发布包/js/core.js 与 L1_发布包/game.js 上传');
