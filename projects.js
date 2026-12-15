@@ -188,7 +188,7 @@
     var inviter = getParam('inviter') || getParam('ref');
     if (inviter && inviter !== st.ref.code) {
       st.ref.code = inviter; st.ref.joined = (st.ref.joined || 0) + 1;
-      pushLog(st, '通过好友推荐加入，结伴补给已解锁');
+      pushLog(st, '已记录来源，分享不奖励');
     }
   }
   function claimRefReward(st) {
@@ -198,7 +198,7 @@
     var coin = 10 + Math.min(10, st.ref.joined * 2);
     var currency = GAMES[scene].currency;
     st[currency] = (st[currency] || 0) + coin;
-    pushLog(st, '好友结伴补给 +' + coin + '（无需分享）');
+    pushLog(st, '回访达标后的本机补给 +' + coin + '（分享不奖励）');
     return coin;
   }
 
@@ -398,7 +398,7 @@
     recordReferral(st);
     var tierGain = checkTiers(scene, st);
     var refCoin = claimRefReward(st);
-    if (refCoin) pushLog(st, '好友结伴补给 +' + refCoin + ' 元');
+    if (refCoin) pushLog(st, '回访达标后的本机补给 +' + refCoin + ' 元（分享不奖励）');
     refreshBadges(scene, st);
     saveScene(scene, st);
     metaSave(meta);
@@ -479,7 +479,7 @@
   function navTo(target) {
     if (target && STANDALONE[target]) {
       var sUrl = baseLink() + STANDALONE[target] + '?ch=' + encodeURIComponent(ch);
-      var sCode = safeGet(CH_KEY + '_code');
+      var sCode = (st && st.ref && st.ref.code) || safeGet(CH_KEY + '_code');
       if (sCode) sUrl += '&inviter=' + encodeURIComponent(sCode);
       location.href = sUrl;
       return;

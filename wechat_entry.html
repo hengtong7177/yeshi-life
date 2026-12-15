@@ -156,6 +156,7 @@
   function shareUrl(){return baseUrl()+'wechat_entry.html?ch=friend'+(myCode()?('&inviter='+encodeURIComponent(myCode())):'')}
   function entryUrl(){return baseUrl()+'index.html?ch=entry'+(myCode()?('&inviter='+encodeURIComponent(myCode())):'')}
   var mainCta=document.getElementById('mainCta');if(mainCta)mainCta.href=entryUrl();
+  Array.prototype.forEach.call(document.querySelectorAll('.card[href]'),function(a){var u=a.getAttribute('href');if(u&&u.indexOf('inviter=')<0&&myCode())a.href=u+'&inviter='+encodeURIComponent(myCode())});
   var posterReady=false;
   function drawPoster(cb){
     var cv=document.getElementById('posterCanvas'),c=cv.getContext('2d');
