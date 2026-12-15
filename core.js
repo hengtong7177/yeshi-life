@@ -889,7 +889,7 @@ function claimRefReward(save) {
   var coin = 15 + Math.min(15, (ref.joined || 1) * 3);
   save.shared.coins += coin;
   saveSave(save);
-  return { ok: true, coin: coin, msg: '结伴补给 +' + coin + ' 元（好友推荐奖励，无需分享）' };
+  return { ok: true, coin: coin, msg: '结伴补给 +' + coin + ' 元（回访达标后的本机补给，分享不奖励）' };
 }
 function myRefCode(save) {
   ensureSlot(save);
@@ -905,7 +905,7 @@ function battleCard(save) {
     '累计营收 ' + Math.round(save.shared.totalRevenue || 0) + ' · 第 ' + (save.scene.day || 1) + ' 天 · 口碑 ' + (save.shared.rep || 3).toFixed(1),
     '最佳纪录：' + tags,
     '连续回访 ' + (save.shared.streak || 1) + ' 天 · 带来伙伴 ' + ((save.shared.ref && save.shared.ref.joined) || 0) + ' 位',
-    '我的推荐码：' + myRefCode(save) + '（朋友进游戏填它，双方都有结伴补给）'
+    '我的推荐码：' + myRefCode(save) + '（只记录来源，分享不奖励）'
   ].join('\n');
 }
 
@@ -1415,6 +1415,20 @@ function blastDailyReset(save) {
   if (b.ad.day !== key) { b.ad.day = key; b.ad.count = 0; b.ad.claimed = {}; }
   return b;
 }
+function blastTrack(save, step) {
+  var b = ensureBlast(save); if (!step) return b.funnel;
+  b.funnel[step] = (Number(b.funnel[step]) || 0) + 1;
+  saveSave(save); return b.funnel;
+}
+function blastConsumeTicket(save) {
+  var b = blastDailyReset(save);
+  if (b.tickets <= 0) return false;
+  b.tickets--; saveSave(save); return true;
+}
+function blastGrantTicket(save) {
+  var b = blastDailyReset(save);
+  b.tickets = Math.min(99, b.tickets + 1); saveSave(save); return b.tickets;
+}
 function blastSignIn(save) {
   var b = blastDailyReset(save), key = todayKey();
   var out = { step: b.sign.step, bonus: 0, skin: '' };
@@ -1470,20 +1484,6 @@ function blastPushRank(save, day, profit) {
   b.rank.sort(function (a, c) { return c.profit - a.profit; });
   if (b.rank.length > 10) b.rank.length = 10;
   saveSave(save); return b.rank;
-}
-function blastTrack(save, step) {
-  var b = ensureBlast(save); if (!step) return b.funnel;
-  b.funnel[step] = (Number(b.funnel[step]) || 0) + 1;
-  saveSave(save); return b.funnel;
-}
-function blastConsumeTicket(save) {
-  var b = blastDailyReset(save);
-  if (b.tickets <= 0) return false;
-  b.tickets--; saveSave(save); return true;
-}
-function blastGrantTicket(save) {
-  var b = blastDailyReset(save);
-  b.tickets = Math.min(99, b.tickets + 1); saveSave(save); return b.tickets;
 }
 function blastAdAllowed(save, slot) {
   var b = blastDailyReset(save), cfg = BLAST_AD_SLOTS.placements[slot], hour = new Date().getHours();

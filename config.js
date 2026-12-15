@@ -7,7 +7,7 @@
 
 var GAME_NAME = '城角夜市苑';
 var SHORT_NAME = '夜市苑';
-var VERSION = '1.0.1';
+var VERSION = '1.1.1';
 
 var CONFIG = {
   GAME_NAME: GAME_NAME,
