@@ -118,7 +118,7 @@
     <div class="poster-box">
       <canvas id="posterCanvas" width="640" height="960"></canvas>
       <img id="posterImg" class="poster-img" alt="长按保存游戏卡">
-      <div class="tip">👇 长按上方图片 → 保存到相册 → 发群/朋友圈<br>朋友复制文案点开，带你的推荐码双方都有回访补给</div>
+      <div class="tip">👇 长按上方图片 → 保存到相册 → 发群/朋友圈<br>朋友点开即玩，推荐码只记录来源；分享不奖励</div>
       <div class="row">
         <button id="posterSave">💾 保存图片</button>
         <button id="posterCopy" class="gold">📋 复制分享文案</button>
@@ -138,7 +138,7 @@
     return fallback();
   }
   document.getElementById('copyCard').onclick=function(){
-    var text='【我的城角夜市苑·真实案例卡】\n摆摊不是娱乐，是人生考场；盈亏是生活，冷暖是人间，坚持是信仰。\n微信点开即玩：'+shareUrl()+'\n明天回来领惊喜补给，带上我的码双方都有结伴补给。';
+    var text='【我的城角夜市苑·真实案例卡】\n摆摊不是娱乐，是人生考场；盈亏是生活，冷暖是人间，坚持是信仰。\n微信点开即玩：'+shareUrl()+'\n明天回来领惊喜补给；推荐码只记录来源，分享不奖励。';
     copy(text).then(function(){toast('战绩卡已复制，发群里或朋友圈')});
   };
   document.getElementById('followBtn').onclick=function(){
@@ -204,7 +204,7 @@
       c.fillStyle='#c9cff2';c.font='17px sans-serif';c.fillText('扫码进入游戏总入口 · 明天继续玩',W/2,qrY+264);
       var code=myCode();
       c.fillStyle='#fff';c.font='17px sans-serif';c.fillText('我的推荐码：'+(code||'点开游戏自动生成'),W/2,qrY+298);
-      c.fillStyle='#7f88b5';c.font='14px sans-serif';c.fillText('朋友带码加入，双方回访都有结伴补给',W/2,qrY+326);
+      c.fillStyle='#7f88b5';c.font='14px sans-serif';c.fillText('朋友点开即玩 · 分享不奖励',W/2,qrY+326);
       c.fillStyle='#ffcf5c';c.font='bold 18px sans-serif';c.fillText(baseUrl().replace(/^https?:\/\//,'').replace(/\/$/,'')+'  👈 点开试玩',W/2,H-34);
       // 转成 img 供微信内长按保存（微信禁用 a.download）
       try{

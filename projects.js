@@ -439,7 +439,7 @@
     var tier = rewardTier(scene, st);
     var lines = [
       '我在《' + g.title + '》玩到第 ' + st.day + ' 天了，现在是「' + tier.name + '」。',
-      '微信群和朋友圈点开就能玩，不用下载；带上我的码，双方都有回访补给。',
+      '微信群和朋友圈点开就能玩，不用下载；推荐码只记录来源，分享不奖励。',
       shareLink()
     ];
     return lines.join('\n');
@@ -450,7 +450,7 @@
     metaSave(meta);
     if (st) saveScene(scene, st);
     copyText(shareText()).then(function () {
-      toast('分享文案与链接已复制；发到微信群/朋友圈后明日回来领补给');
+      toast('分享文案与链接已复制；是否分享全凭自愿，奖励只按本机回访进度发放');
       render();
     });
   }
@@ -493,14 +493,14 @@
     if (!st) return { stage: 1, title: '阶段1 · 获客冷启动', task: '三个项目均可通过独立链接直接打开，适合微信群、朋友圈和公众号菜单。' };
     var stage = st.day < 2 ? 1 : (st.day < 4 ? 2 : 3);
     var task;
-    if (!st.shares) task = '成长任务：点「喊朋友来」复制带推荐码的链接，朋友点开双方都有回访补给。';
+    if (!st.shares) task = '成长任务：可复制游戏链接发给朋友；推荐码只记录来源，分享不奖励。';
     else if (st.chestDay !== today()) task = '成长任务：先领今天的惊喜（连续越久越丰厚），再去做今天的行动。';
-    else if (!st.bonusToday) task = '成长任务：明天回来领连续回访补给与结伴补给，连续越久补给越高。';
-    else if (stage >= 3) task = '成长任务：复制带称号的战绩卡，发到群里做日榜、朋友圈打卡，吸引朋友带码加入。';
+    else if (!st.bonusToday) task = '成长任务：明天回来领连续回访补给；是否分享不影响领取。';
+    else if (stage >= 3) task = '成长任务：复制带称号的战绩卡，发到群里做日榜、朋友圈打卡（自愿展示，无分享奖励）。';
     else task = '成长任务：达成层级条件（见称号）即可领一次性突破奖励，玩得好比玩得久更划算。';
     return {
       stage: stage,
-      title: stage === 1 ? '阶段1 · 获客冷启动' : (stage === 2 ? '阶段2 · 复访留存' : '阶段3 · 分享转化'),
+      title: stage === 1 ? '阶段1 · 获客冷启动' : (stage === 2 ? '阶段2 · 复访留存' : '阶段3 · 自愿展示'),
       task: task
     };
   }

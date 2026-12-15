@@ -69,7 +69,7 @@ var EVENTS=[
 function def(){return {v:VERSION,term:1,week:1,phase:'plan',cash:1800,gpa:2.8,mental:72,social:32,visa:76,language:38,plan:{housing:'',courses:'',job:''},env:{exchange:1,rent:0,policy:'稳定'},auto:false,npc:{roommate:{trust:52,mood:55,last:''},professor:{trust:50,mood:50,last:''},boss:{trust:48,mood:52,last:''},classmate:{trust:46,mood:50,last:''}},history:[],lastVisit:'',streak:0,ending:'',seen:[],inviter:'',rewarded:false}}
 function load(){var d=def(),s=readJSON(KEY,null);if(!s||typeof s!=='object')return d;for(var k in d)if(!(k in s))s[k]=d[k];for(var n in NPCS)if(!s.npc[n]||typeof s.npc[n]!=='object')s.npc[n]={trust:50,mood:50,last:''};if(!s.plan||typeof s.plan!=='object')s.plan=d.plan;if(!s.env||typeof s.env!=='object')s.env=d.env;return s}
 var S=load();var ch=getParam('ch')||'direct';try{ch=CHANNELS[ch]?ch:(localStorage.getItem(CH_KEY)||'direct');localStorage.setItem(CH_KEY,ch)}catch(e){}
-var inviter=getParam('inviter')||getParam('ref')||'';if(inviter&&inviter!==S.inviter){S.inviter=inviter;if(!S.rewarded){S.cash+=60;S.rewarded=true;pushLog('好友推荐：生活补给 +60 元')}}
+var inviter=getParam('inviter')||getParam('ref')||'';if(inviter&&inviter!==S.inviter){S.inviter=inviter;pushLog('已记录来源；本作不按邀请或分享发放奖励')}
 function myCode(){try{var c=localStorage.getItem(CODE_KEY);if(c)return c;c='l'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);localStorage.setItem(CODE_KEY,c);return c}catch(e){return 'ldemo'}}
 function baseUrl(){return location.href.split('?')[0].replace(/liuxue\.html$/,'')}
 function shareLink(){return baseUrl()+'liuxue.html?ch=wechat_group&inviter='+encodeURIComponent(myCode())}

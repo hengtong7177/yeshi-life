@@ -73,7 +73,7 @@ var EVENTS=[
 function def(){return {v:VERSION,season:1,round:1,phase:'prepare',cash:1200,rep:30,form:68,support:55,pitch:60,record:{w:0,d:0,l:0},career:{w:0,d:0,l:0},plan:{budget:'',style:'',sponsor:''},env:{rain:0,funds:0},auto:false,npc:{coach:{trust:52,mood:55,last:''},mayor:{trust:50,mood:50,last:''},star:{trust:48,mood:52,last:''},rival:{trust:45,mood:50,last:''}},history:[],lastVisit:'',streak:0,ending:'',seen:[],inviter:'',rewarded:false}}
 function load(){var d=def(),s=readJSON(KEY,null);if(!s||typeof s!=='object')return d;for(var k in d)if(!(k in s))s[k]=d[k];for(var n in NPCS)if(!s.npc[n]||typeof s.npc[n]!=='object')s.npc[n]={trust:50,mood:50,last:''};if(!s.plan||typeof s.plan!=='object')s.plan=d.plan;if(!s.record||typeof s.record!=='object')s.record=d.record;if(!s.career||typeof s.career!=='object')s.career=d.career;if(!s.env||typeof s.env!=='object')s.env=d.env;return s}
 var S=load();var ch=getParam('ch')||'direct';try{ch=CHANNELS[ch]?ch:(localStorage.getItem(CH_KEY)||'direct');localStorage.setItem(CH_KEY,ch)}catch(e){}
-var inviter=getParam('inviter')||getParam('ref')||'';if(inviter&&inviter!==S.inviter){S.inviter=inviter;if(!S.rewarded){S.cash+=60;S.rewarded=true;pushLog('乡亲推荐：球队补给 +60 元')}}
+var inviter=getParam('inviter')||getParam('ref')||'';if(inviter&&inviter!==S.inviter){S.inviter=inviter;pushLog('已记录来源；本作不按邀请或分享发放奖励')}
 function myCode(){try{var c=localStorage.getItem(CODE_KEY);if(c)return c;c='c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);localStorage.setItem(CODE_KEY,c);return c}catch(e){return 'cdemo'}}
 function baseUrl(){return location.href.split('?')[0].replace(/cunchao\.html$/,'')}
 function shareLink(){return baseUrl()+'cunchao.html?ch=wechat_group&inviter='+encodeURIComponent(myCode())}
