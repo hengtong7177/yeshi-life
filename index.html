@@ -1261,7 +1261,7 @@
   function showClueStage(st){
     var m=MYSTERY_STORY[st];if(!m)return;
     modal("🔮","神秘匣子松动了","你拼出了一段往事——<br><b style='color:var(--gold)'>"+m.title+"</b><br>"+m.text,
-      "线索 "+S.clues+" 片 · 匣子里还有更深的故事，继续经营就会慢慢浮现");
+      "线索 "+S.clues+" 片 · "+laneEcho());
   }
   function addClue(reason,n,deferStage){
     var before=mysteryStageNow();
@@ -1290,7 +1290,7 @@
     box.onclick=function(){
       SFX.play('click');
       var lines=MYSTERY_STORY.slice(0,st+1).map(function(m,i){return "<b style='color:var(--gold)'>"+m.title+"</b><br>"+m.text}).join("<br><br>");
-      modal("🔮","你拼出的往事",lines,"线索只能靠经营慢慢攒 · 稀有客人、常客羁绊、完成委托、盈利收摊都会留下碎片");
+      modal("🔮","你拼出的往事",lines+"<br><br><b style='color:var(--gold)'>🔊 "+laneEcho()+"</b>","线索只能靠经营慢慢攒 · 稀有客人、常客羁绊、完成委托、盈利收摊都会留下碎片");
     };
   }
 
@@ -2067,6 +2067,16 @@
     {id:"wood",em:"🪵",name:"半掩木门",hint:"门缝里漏出一盏暖灯，照着半张旧照片。",reward:"线索 +1 · 启动金 +10 · 永久客流 +2",clues:1,coin:10,rep:0,flow:2,story:"照片背面写着：把这行做下去，街会替你记得。你忽然懂了这只木匣的来历。",anime:"【分镜·定格】暖灯照着照片背面那行字，你的手指停住——原来这只木匣，一直在等你。"}
   ];
   function probeDone(){if(!Array.isArray(S.probeDoors))S.probeDoors=[];return S.probeDoors}
+  /* 老巷回声：只从已存档的探门数/线索/街坊羁绊派生，零新增字段、零重复发奖 */
+  function laneEcho(){
+    var done=probeDone().length,clues=S.clues||0,bondN=0;
+    for(var k in (S.bonds||{}))if((S.bonds[k]||0)>0)bondN++;
+    if(done===0)return "墙根下有风，像谁把门牌翻到了背面。先推开一扇门，回声才会认得你。";
+    if(done<3)return "老巷回声：已开的 "+done+" 扇门在风里互相应答，剩下的那扇还在等一个愿意回来的人。";
+    if(clues<15)return "老巷回声：三扇门都开了，第一片往事已浮出；今晚多留意熟客，匣子还会再松一点。";
+    if(bondN>0)return "老巷回声：你记得街坊的口味，街坊也替你记得那张1998年的排班表。";
+    return "老巷回声：木匣空了，但这条街把你的脚步记进了下一页。";
+  }
   /* v10：一炮六红——一次探秘触发六连爆点反馈，制造即时火爆感 */
   function burstReward(items){(items||[]).forEach(function(t,i){if(t)setTimeout(function(){toast(t)},i*300)})}
   function chooseIdentity(id){
@@ -2091,7 +2101,7 @@
       return {label:d.em+" "+d.name+(opened?" · 已探过":""),sub:d.hint+" ｜ "+d.reward,
         can:function(){return !opened},cant:"这扇门你已经推开过了",run:function(){doProbe(d.id)}};
     });
-    choices.push({label:"返回夜市",sub:"继续备货开门",run:function(){SFX.play("click");show("hub")}});
+    choices.push({label:"返回夜市",sub:"继续备货开门",run:function(){SFX.play("click");show("home");renderHome()}});
     choiceModal("🔮","探秘 · 老巷三扇门","老巷尽头有三扇门。推开一扇，就多读懂城角夜市一点；每扇门的客流加成永久有效。",choices,
       "已探 "+done.length+"/3 扇 · 秘闻匣 "+(S.clues||0)+"/6 · 免费探秘，无付费无随机箱");
   }
@@ -2114,10 +2124,16 @@
       "🎯 已探 "+done.length+"/3 扇 · "+(done.length<3?("还差 "+(3-done.length)+" 扇解锁老巷终章"):"三扇全开 · 老巷终章已解锁")
     ]);
     var animePanel='<div class="anime-panel"><div class="anime-tag">🎬 动漫分镜</div><div class="anime-line">'+(d.anime||"")+'</div></div>';
-    choiceModal(d.em,"推开「"+d.name+"」",animePanel+"<br>"+d.story+"<br><br><b style='color:var(--gold)'>"+d.reward+"</b>",
-      [{label:"再探一扇",sub:"回到三扇门",run:openProbe},{label:"回到夜市",sub:"继续备货开门",run:function(){show("hub")}}],
-      "永久客流加成已生效 · 已探 "+done.length+"/3 扇");
-    if(pendingClueStage){var st=pendingClueStage;pendingClueStage=null;setTimeout(function(){showClueStage(st)},700)}
+    var doorChoices=[
+      {label:"再探一扇",sub:"回到三扇门",run:openProbe},
+      {label:"回到夜市",sub:"继续备货开门",run:function(){SFX.play("click");show("home");renderHome()}}
+    ];
+    if(pendingClueStage){
+      var st=pendingClueStage;pendingClueStage=null;
+      doorChoices.splice(1,0,{label:"🔮 翻看匣中往事",sub:"刚拼齐的一段旧事",run:function(){showClueStage(st)}});
+    }
+    choiceModal(d.em,"推开「"+d.name+"」",animePanel+"<br>"+d.story+"<br><br><b style='color:var(--gold)'>"+d.reward+"</b><br><br><b style='color:var(--gold)'>🔊 "+laneEcho()+"</b>",
+      doorChoices,"永久客流加成已生效 · 已探 "+done.length+"/3 扇 · 可先看匣中往事，不会错过选择");
   }
   function renderProbeCard(){
     var box=$("probeCard");if(!box)return;
@@ -2624,7 +2640,7 @@
     var slot=free.length?free[Math.floor(Math.random()*free.length)]:QUEUE_SLOTS[G.customers.length%QUEUE_SLOTS.length];
     var d=document.createElement("div");
     d.className="customer";
-    if(G&&G.micro&&!S.firstBiteDone)d.classList.add("guide");
+    if(G&&G.micro&&!S.firstBiteDone&&!G.customers.length)d.classList.add("guide");
     d.style.left=slot+"%";
     d.style.setProperty('--from',(slot<42?-70:70)+'px');
     d.innerHTML='<div class="order-tag">'+(regular?'💬':G.food.em)+'</div><div class="patience"><i></i></div>'+personFor(em);
@@ -3126,6 +3142,20 @@
         '<div class="ds">偏爱 '+fav+' · '+(n>0?("见过 "+n+" 次"+(n>=3?" · "+r.reward:"")):"还没见过这位街坊")+'</div></div>';
       bl.appendChild(d);
     });
+    // P2：街坊小传 + 轻度拜访（只读展示与口令复制，不联网、不奖励分享）
+    var oldExtra=$("bondStoryExtra");if(oldExtra&&oldExtra.parentNode)oldExtra.parentNode.removeChild(oldExtra);
+    var extra=document.createElement("div");extra.id="bondStoryExtra";extra.style.cssText="margin-top:10px;line-height:1.7";
+    var metN=PLAT.shared.totalCustomers||0;
+    var storyHtml="<div class='sub' style='color:var(--gold)'>街坊小传 · 随经营逐页解锁</div>";
+    REGULAR_STORIES.forEach(function(s,i){var un=metN>=i*12;storyHtml+="<div class='sub'>"+(un?s.em:"🔒")+" "+s.name+"："+(un?s.story:"继续摆摊就会遇见")+"</div>"});
+    storyHtml+="<div class='sub' style='color:var(--gold)'>🔊 "+laneEcho()+"</div>";
+    storyHtml+="<button class='btn sm ghost' id='bondVisitBtn' style='width:100%;margin-top:8px'>📤 串个门 · 复制邀请口令</button>";
+    extra.innerHTML=storyHtml;bl.parentNode.insertBefore(extra,bl.nextSibling);
+    var visitBtn=$("bondVisitBtn");if(visitBtn)visitBtn.onclick=function(){
+      var iv=(PLAT.shared.blast&&PLAT.shared.blast.invite)||"";var txt="我在《城角夜市苑》摆摊，邀请口令 "+iv+"（只做社交，不奖励分享）";
+      try{if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(txt).catch(function(){});else{var ta=document.createElement("textarea");ta.value=txt;document.body.appendChild(ta);ta.select();document.execCommand("copy");document.body.removeChild(ta)}}catch(e){}
+      toast("📋 邀请口令已复制，分享不奖励");
+    };
   }
   $("claimLifeBtn").onclick=function(){SFX.play('click');claimLife();renderStats();renderLifeList($("lifeListBox"))};
 
@@ -4752,7 +4782,8 @@
         {em:"📸",t:"网红路过",x:"镜头对准你的摊子，今晚可能被更多人看见。",a:[{label:"笑着比个手势",sub:"本晚流水+50%",run:function(){var bonus=Math.min(30,Math.max(6,Math.round((G.revenue||0)*0.5)));G.bonusCoin=(G.bonusCoin||0)+bonus;toast("📸 被拍到了！流水 +"+bonus)}},{label:"低头专心出餐",sub:"心境+1",run:function(){hEmotionAdd(1);toast("🔥 不追镜头，追火候")}}]},
         {em:"🧺",t:"邻摊借伞",x:"隔壁摊主递来一把伞，说今晚风大。",a:[{label:"接过来，请他一杯茶",sub:"心境+2",run:function(){hEmotionAdd(2);toast("☔ 人情味也是本钱")}},{label:"婉拒，专心出摊",sub:"收入+2",run:function(){G.bonusCoin=(G.bonusCoin||0)+2;toast("🪙 稳住节奏也是本事")}}]},
         {em:"🎒",t:"学生多买一份",x:"放学路过的学生说要带一份给同桌。",a:[{label:"按原价出",sub:"收入+6",run:function(){G.bonusCoin=(G.bonusCoin||0)+6;toast("🎒 多卖一份，多一份底气")}},{label:"送一句加油",sub:"口碑+0.03",run:function(){S.rep=Math.min(5,S.rep+0.03);toast("🌱 好话不花钱，却值钱")}}]},
-        {em:"🌧",t:"一阵急雨",x:"雨点砸在棚上，客人开始往里挤。",a:[{label:"把座位让出来",sub:"客流+1，心境+1",run:function(){G.bonusTraffic=(G.bonusTraffic||0)+1;hEmotionAdd(1);toast("🌧 棚下多了一桌人")}},{label:"先护住食材",sub:"食材损耗-2",run:function(){G.ingredientCost=Math.max(0,(G.ingredientCost||0)-2);toast("🧺 保住食材，也保住明晚")}}]}
+        {em:"🌧",t:"一阵急雨",x:"雨点砸在棚上，客人开始往里挤。",a:[{label:"把座位让出来",sub:"客流+1，心境+1",run:function(){G.bonusTraffic=(G.bonusTraffic||0)+1;hEmotionAdd(1);toast("🌧 棚下多了一桌人")}},{label:"先护住食材",sub:"食材损耗-2",run:function(){G.ingredientCost=Math.max(0,(G.ingredientCost||0)-2);toast("🧺 保住食材，也保住明晚")}}]},
+        {em:"🪙",t:"松砖下的旧票据",x:"你踢到一块松砖，底下压着半张旧票据，背面画着三扇门的记号。",a:[{label:"照着门记号念一遍",sub:"本晚流水+已探门数×3",run:function(){var bonus=Math.max(3,probeDone().length*3);G.bonusCoin=(G.bonusCoin||0)+bonus;toast("🪙 票据被风翻了一页 · 流水 +"+bonus)}},{label:"把票据夹回砖下",sub:"客流+1，留个念想",run:function(){G.bonusTraffic=(G.bonusTraffic||0)+1;toast("🪙 老巷又多一位回头客")}}]}
       ];
       var ev=pool[Math.floor(Math.random()*pool.length)];
       clockPause(G);
@@ -4767,6 +4798,7 @@
         "<div class='sub'>"+(profit>0?"巷尾张伯说：明晚还来，怕你不在。":"李婶把凳子留在摊边：明晚记得回来，日子会亮的。")+"</div>"+
         "<div class='sub' style='margin-top:8px;font-size:10px'>📊 本机夜市榜："+top+"</div>"+
         "<div class='sub' style='margin-top:8px;font-size:10px'>邀请口令 <b style='color:var(--gold)'>"+s.invite+"</b> · 只做社交，不奖励分享。</div>"+
+        "<div class='sub' style='margin-top:8px;font-size:10px;color:var(--gold)'>🔊 "+laneEcho()+"</div>"+
         "<div style='display:flex;gap:6px;margin-top:9px;flex-wrap:wrap'>"+
         "<button class='btn sm' id='blastDoubleBtn'>🎬 收益翻倍（自愿）</button>"+
         "<button class='btn sm ghost' id='blastInviteBtn'>📋 复制邀请口令</button></div>";

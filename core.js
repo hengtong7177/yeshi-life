@@ -437,6 +437,19 @@ function mysteryStage(save) {
   for (var i = 0; i < MYSTERY_STORY.length; i++) if ((save.shared.clues || 0) >= MYSTERY_STORY[i].need) st = i;
   return st;
 }
+// 老巷回声：只用既有存档字段派生，不新增字段、不重复发奖
+function laneEcho(save) {
+  var sh = (save && save.shared) || {};
+  var done = Array.isArray(sh.probeDone) ? sh.probeDone.length : 0;
+  var clues = Number(sh.clues) || 0;
+  var bonds = 0;
+  if (sh.bonds && typeof sh.bonds === 'object') Object.keys(sh.bonds).forEach(function (k) { if ((Number(sh.bonds[k]) || 0) > 0) bonds++; });
+  if (done === 0) return '墙根下有风，像谁把门牌翻到了背面。先推开一扇门，回声才会认得你。';
+  if (done < 3) return '老巷回声：已开的 ' + done + ' 扇门在风里互相应答，剩下的那扇还在等一个愿意回来的人。';
+  if (clues < 15) return '老巷回声：三扇门都开了，第一片往事已浮出；今晚多留意熟客，匣子还会再松一点。';
+  if (bonds > 0) return '老巷回声：你记得街坊的口味，街坊也替你记得那张1998年的排班表。';
+  return '老巷回声：木匣空了，但这条街把你的脚步记进了下一页。';
+}
 // v9 探秘：每扇门只能推开一次，奖励即时到账，永久客流由 flowModifier 统一结算
 function openProbeDoor(save, id) {
   var def = null;
@@ -444,6 +457,7 @@ function openProbeDoor(save, id) {
   if (!def) return { ok: false, msg: '没找到这扇门' };
   if (!Array.isArray(save.shared.probeDone)) save.shared.probeDone = [];
   if (save.shared.probeDone.indexOf(id) >= 0) return { ok: false, msg: '这扇门你已经推开过了' };
+  var stageBefore = mysteryStage(save);
   save.shared.probeDone.push(id);
   var clueGain = def.clues || 1;
   addClue(save, clueGain);
@@ -451,7 +465,11 @@ function openProbeDoor(save, id) {
   if (coin) save.shared.coins += coin;
   if (def.rep) applyRep(save, def.rep);
   saveSave(save);
-  return { ok: true, def: def, clues: clueGain, coin: coin, rep: def.rep || 0 };
+  var stageAfter = mysteryStage(save);
+  return {
+    ok: true, def: def, clues: clueGain, coin: coin, rep: def.rep || 0,
+    echo: laneEcho(save), mysteryStage: stageAfter, mysteryAdvanced: stageAfter > stageBefore
+  };
 }
 function updateTask(save, id, value) {
   ensureDayState(save);
@@ -1166,10 +1184,10 @@ var CLOUD_KEYS = ['coins', 'rep', 'totalRevenue', 'totalCustomers', 'perfect', '
   'badges', 'ref', 'highlight', 'bestCombo', 'bestProfit',
   // 爆款钩子必须随存档备份：身份/探秘/连续盈利/BLAST漏斗/任务状态，避免恢复后成长归零
   'blast', 'openingDone', 'identity', 'runStreak', 'probeDone', 'surpriseLog', 'lastVisitDay',
-  'lastBadges', 'tier', 'taskProgress', 'taskDay', 'taskClaimed'];
+  'lastBadges', 'tier', 'taskProgress', 'taskDay', 'taskClaimed', 'cityDay'];
 function exportCloud(save) {
   ensureDayState(save);
-  var out = { v: saveVersion, game: CONFIG.GAME_NAME, ts: Date.now(), shared: {}, scene: { day: save.scene.day } };
+  var out = { v: save.shared.saveVersion || DEF_SHARED.saveVersion, game: CONFIG.GAME_NAME, ts: Date.now(), shared: {}, scene: { day: save.scene.day } };
   CLOUD_KEYS.forEach(function (k) { if (save.shared[k] !== undefined) out.shared[k] = save.shared[k]; });
   try { return btoa(unescape(encodeURIComponent(JSON.stringify(out)))); }
   catch (e) { return JSON.stringify(out); }
@@ -1207,7 +1225,13 @@ function importCloud(save, text) {
     if (data.shared[k] && typeof data.shared[k] === 'object') save.shared[k] = data.shared[k];
   });
   if (typeof data.shared.openingDone === 'boolean') save.shared.openingDone = data.shared.openingDone;
-  if (typeof data.shared.probeDone === 'boolean') save.shared.probeDone = data.shared.probeDone;
+  // probeDone 是门 id 数组，不是布尔；旧档布尔值按兼容口径忽略，避免永久客流丢失
+  if (Array.isArray(data.shared.probeDone)) {
+    var legalDoors = {};
+    (typeof PROBE_DOORS !== 'undefined' ? PROBE_DOORS : []).forEach(function (d) { legalDoors[d.id] = true; });
+    save.shared.probeDone = data.shared.probeDone.filter(function (id) { return legalDoors[id]; }).filter(function (id, i, arr) { return arr.indexOf(id) === i; });
+  }
+  if (typeof data.shared.cityDay === 'string') save.shared.cityDay = data.shared.cityDay;
   if (typeof data.shared.identity === 'string' && data.shared.identity) save.shared.identity = data.shared.identity;
   if (typeof data.shared.lastVisitDay === 'string') save.shared.lastVisitDay = data.shared.lastVisitDay;
   if (typeof data.shared.taskDay === 'string') save.shared.taskDay = data.shared.taskDay;
@@ -1499,8 +1523,18 @@ var NEXT_HOOKS = [
   '巷口的广播坏了三天，今夜忽然响起一段老歌，谁也没去修。',
   '你在摊下发现一本旧账本，第一页写着一个人的名字，和你同名。'
 ];
+// 探奇日志：推过门之后才出现的后续悬念，按天数与已探门数确定性轮换，纯展示
+var LANE_HOOKS = [
+  '铁门那张旧排班表的空白处，今晚多了一个新写的名字。',
+  '布帘后的老人托人带话：那盏小灯，他一直给你留着。',
+  '木门里的旧照片不知何时翻了面，背面的字迹又清楚了一点。',
+  '三扇门的方向传来同一种敲击声，像有人在巷尾试着敲门。',
+  '有人把一张1998年的收据压在你摊下，落款那个「谢」字更清楚了。'
+];
 function blastNextHook(save) {
   var d = save && save.scene ? save.scene.day : 1;
+  var opened = save && save.shared && Array.isArray(save.shared.probeDone) ? save.shared.probeDone.length : 0;
+  if (opened > 0) return LANE_HOOKS[(Math.max(1, d) + opened - 1) % LANE_HOOKS.length];
   return NEXT_HOOKS[(Math.max(1, d) - 1) % NEXT_HOOKS.length];
 }
 // P2 颠锅王：只从既有漏斗与纪录派生，不新增存档字段、不发奖励
@@ -1529,7 +1563,7 @@ module.exports = {
   GOODS: GOODS, STALLS: STALLS, STALL_STAGES: STALL_STAGES, stallStage: stallStage, isGoodUnlocked: isGoodUnlocked,
   addStock: addStock, stockQty: stockQty, consumeStock: consumeStock, expireStock: expireStock,
   TASKS: TASKS, ensureDayState: ensureDayState, updateTask: updateTask, taskProgress: taskProgress, tasksAllDone: tasksAllDone, claimTasks: claimTasks,
-  REGULARS: REGULARS, RARE: RARE, addBond: addBond, MYSTERY_STORY: MYSTERY_STORY, mysteryStage: mysteryStage,
+  REGULARS: REGULARS, RARE: RARE, addBond: addBond, MYSTERY_STORY: MYSTERY_STORY, mysteryStage: mysteryStage, laneEcho: laneEcho,
   PROBE_DOORS: PROBE_DOORS, openProbeDoor: openProbeDoor,
   STREET_SHIFTS: STREET_SHIFTS, ERRANDS: ERRANDS, rollStreetShift: rollStreetShift, startErrand: startErrand, doErrand: doErrand,
   PARTNER_TIERS: PARTNER_TIERS, activePartners: activePartners, partnerUnlocked: partnerUnlocked, takePartner: takePartner, settlePartners: settlePartners,

@@ -588,6 +588,8 @@ function doProbe(id) {
     '🎯 已探 ' + opened + '/3 扇 · ' + (opened < 3 ? ('还差 ' + (3 - opened) + ' 扇解锁老巷终章') : '三扇全开 · 老巷终章已解锁'),
     '永久效果：每探过一扇门，全城客流 +2%'
   ];
+  if (r.echo) lines.push('🔊 ' + r.echo);
+  if (r.mysteryAdvanced && core.MYSTERY_STORY[r.mysteryStage]) lines.push('📖 匣中往事翻到第 ' + r.mysteryStage + ' 页：' + core.MYSTERY_STORY[r.mysteryStage].title);
   rewardModal = {
     em: r.def.em, title: '推开「' + r.def.name + '」', lines: lines, reveal: Date.now(),
     actions: [
@@ -1045,6 +1047,7 @@ function render() {
   else if (scene === 'review') renderReview(pad, top);
   else if (scene === 'review2') renderReview2(pad, top);
   else if (scene === 'archive') renderArchive(pad, top);
+  else if (scene === 'neighbors') renderNeighbors(pad, top);
   else if (scene === 'city') renderCity(pad, top);
   else if (scene === 'codex') renderCodex(pad, top);
   else if (scene === 'album') renderAlbum(pad, top);
@@ -1163,6 +1166,7 @@ function renderHome(pad, top) {
       { em: '🏙️', t: '小城创业', f: function () { openSub('city'); } },
       { em: '🍢', t: '小吃图鉴', f: function () { openSub('codex'); } },
       { em: '🏆', t: '成就图鉴', f: function () { openSub('album'); } },
+      { em: '💌', t: '街坊图鉴', f: function () { openSub('neighbors'); } },
       { em: '🎨', t: '夜市皮肤', f: function () { openSub('skin'); } },
       { em: '☁️', t: '云存档', f: function () { openSub('cloud'); } },
       { em: '📤', t: '喊朋友来', f: openShareCard }
@@ -1455,6 +1459,7 @@ function renderResult(pad, top) {
   }
   var bs = core.ensureBlast(save);
   if (y < H - 250) {
+    ui.text('🔊 ' + core.laneEcho(save), pad + 10, y, 11, ui.colors.gold); y += 20;
     ui.text('📊 本机夜市榜：' + core.blastRankText(bs), pad + 10, y, 11, ui.colors.gold); y += 22;
     ui.text('邀请口令 ' + bs.invite + ' · 分享不奖励', pad + 10, y, 11, ui.colors.sub); y += 22;
     if (r.blastBonus) { ui.text('🎖 入行纪念勋章 +' + r.blastBonus + ' 金币', pad + 10, y, 11, ui.colors.green); y += 22; }
@@ -1541,6 +1546,33 @@ function renderArchive(pad, top) {
     y += 44;
   });
   ui.button('返回首页', W / 2 - 90, H - 70, 180, 44, goHome, { fill: ui.colors.panel2 });
+}
+
+// ---------- P2：街坊图鉴（人物/偏好/故事/轻度拜访，纯本地只读不奖励） ----------
+function renderNeighbors(pad, top) {
+  subHead('💌 街坊图鉴 · 城角的人', pad, top);
+  var y = top + 54, met = save.shared.totalCustomers || 0;
+  ui.text('见过 ' + met + ' 位客人 · 熟客好感留在羁绊里，故事随经营解锁', pad, y, 12, ui.colors.sub);
+  y += 24;
+  (core.REGULARS || []).forEach(function (r, i) {
+    var trust = (save.shared.bonds && save.shared.bonds[r.id]) || 0;
+    var yy = y + i * 54;
+    ui.rect(pad, yy, W - 2 * pad, 48, 10, trust > 0 ? ui.colors.panel2 : '#242636');
+    ui.text(r.em + ' ' + r.name + (trust > 0 ? ' · 好感 ' + trust : ' · 未熟识'), pad + 10, yy + 9, 12, trust > 0 ? ui.colors.gold : '#6a6c80', 'left', true);
+    var fav = r.fav && core.GOODS[r.fav] ? core.GOODS[r.fav].name : '家常口味';
+    ui.text('偏爱 ' + fav + ' · ' + (r.lines && r.lines[0] ? r.lines[0] : '来摊上聊聊'), pad + 10, yy + 27, 10, ui.colors.sub);
+  });
+  y += (core.REGULARS || []).length * 54 + 8;
+  ui.text('街坊小传（随经营逐页解锁）', pad, y, 12, ui.colors.gold, 'left', true); y += 20;
+  (core.REGULAR_STORIES || []).forEach(function (s, i) {
+    var unlocked = met >= i * 12;
+    var yy = y + i * 40;
+    ui.rect(pad, yy, W - 2 * pad, 34, 8, unlocked ? ui.colors.panel2 : '#242636');
+    ui.text((unlocked ? s.em : '🔒') + ' ' + s.name + ' · ' + s.buff, pad + 8, yy + 8, 11, unlocked ? ui.colors.text : '#6a6c80', 'left', true);
+  });
+  var by = H - 70;
+  ui.button('📤 串个门 · 复制邀请口令', pad, by, (W - 2 * pad - 12) / 2, 44, blastCopyInvite, { size: 12 });
+  ui.button('‹ 返回', pad + (W - 2 * pad - 12) / 2 + 12, by, (W - 2 * pad - 12) / 2, 44, backSub, { size: 12, fill: ui.colors.panel2 });
 }
 
 // ---------- 通用：子页标题 + 返回 ----------
