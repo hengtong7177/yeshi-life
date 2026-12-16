@@ -15,7 +15,11 @@ var CONFIG = {
   VERSION: VERSION,
   AD: {
     enabled: false,
-    rewardAdUnitId: ''
+    rewardAdUnitId: '',   // 提审留空；发布后填 adunit-xxx，主位与7个增益位一起启用
+    slots: {              // 可选：每个增益位单独填 ID；留空则统一继承 rewardAdUnitId
+      traffic_boost: '', double_settle: '', restock_rescue: '', revive_extend: '',
+      offline_double: '', skin_trial: '', decor_trial: ''
+    }
   },
   CLOUD: {
     enabled: false,
