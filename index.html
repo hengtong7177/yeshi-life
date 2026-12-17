@@ -2019,6 +2019,8 @@
   function hParam(n){try{var s=(location.search||'').replace(/^\?/,'').split('&');for(var i=0;i<s.length;i++){var p=s[i].split('=');if(decodeURIComponent(p[0])===n)return decodeURIComponent(p[1]||'')}}catch(e){}return ''}
   var H_CH=hParam('ch')||'direct', H_INV=hParam('inviter')||hParam('ref')||'';
   function hRefQS(){return '?ch=hub&inviter='+encodeURIComponent(H_INV)}
+  // 裂变落地链接：分享文案统一带"点击即玩"入口 + 渠道归因 + 邀请码（分享本身不奖励，链接只做入口）
+  function hPlayUrl(){try{return location.origin+location.pathname+'?ch='+encodeURIComponent(H_CH||'friend')+(H_INV?('&inviter='+encodeURIComponent(H_INV)):'')}catch(e){return 'https://hengtong7177.github.io/yeshi-life/index.html?ch=friend'}}
 
   /* ---------- UI 工具 ---------- */
   function show(id){var prev=document.querySelector(".screen.on");var ss=document.querySelectorAll(".screen");for(var i=0;i<ss.length;i++)ss[i].classList.remove("on");$(id).classList.add("on");if(prev!==$(id)){try{window.scrollTo(0,0)}catch(e){}}}
@@ -3917,7 +3919,7 @@
       x.fillStyle="#ffcf5c";x.font="bold 22px sans-serif";x.fillText("今晚的火候，是明天街坊的话题。",44,1062);
       x.fillStyle="#8a95b8";x.font="18px sans-serif";x.fillText("截图保存 · 视频号/抖音/小红书均可发",44,1102);
       var img=c.toDataURL("image/png");
-      var shareText=(r.shareText||"我在《城角夜市苑》度过了另一个真实的夜晚。")+"\n#摆摊模拟器 #城角夜市苑 #解压小游戏";
+      var shareText=(r.shareText||"我在《城角夜市苑》度过了另一个真实的夜晚。")+"\n点击即玩："+hPlayUrl()+"\n#摆摊模拟器 #城角夜市苑 #解压小游戏";
       cyOpenOverlay("📤","今晚成绩单 · 一键成片",
         "<img class='cy-poster' id='cyPoster' src='"+img+"' alt='成绩单分享图'>"+
         "<div class='sub' style='margin-top:8px'>微信内长按保存；其他浏览器点下方按钮直接下载。视频号/抖音/小红书均可发。</div>"+
@@ -4789,7 +4791,7 @@
         if(profit<=0){toast("今晚没盈利，就不拿广告放大啦");return}
         adClaim("double_settle","看一段激励视频，本晚净利翻倍",function(){S.coins+=profit;toast("🔥 净利翻倍 +"+profit+" 元")});
       };
-      $("blastInviteBtn").onclick=function(){track("invite_copy");cyCopyText("我在《城角夜市苑》摆摊，邀请口令 "+s.invite);toast("📋 邀请口令已复制，分享不奖励")};
+      $("blastInviteBtn").onclick=function(){track("invite_copy");cyCopyText("我在《城角夜市苑》摆摊，邀请口令 "+s.invite+"\n点击即玩："+hPlayUrl());toast("📋 邀请口令已复制，分享不奖励")};
     }
     function bWrap(){
       var oldQuick=$("quickStartBtn").onclick;
