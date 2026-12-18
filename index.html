@@ -778,6 +778,12 @@
         <div class="stars" id="resStars">⭐⭐⭐</div>
         <div class="sub" id="resNearMiss" style="margin-top:8px;color:var(--gold)"></div>
         <button class="btn ghost sm" id="resProbeBtn" style="margin-top:8px;width:100%">🔮 今夜线索到手，去老巷看看</button>
+        <!-- 街坊今晚战绩：横向"追得上"对照（2026爆款接近效应），纯本地派生、零授权、零分享奖励、不写存档 -->
+        <div id="neighborBoard" style="display:none;margin-top:10px;padding:9px 10px;border-radius:12px;background:rgba(12,16,34,.55);border:1px solid var(--line);text-align:left">
+          <div style="font-size:11px;font-weight:800;color:var(--gold);margin-bottom:5px">🏮 今晚城角战绩 · 街坊都在摆</div>
+          <div id="neighborRows" style="font-size:11px;line-height:1.7"></div>
+          <div id="neighborTip" class="sub" style="font-size:10px;margin-top:5px;color:var(--sub)"></div>
+        </div>
       </div>
       <div class="card">
         <div class="line"><span>🍜 卖出份数</span><b id="resSold">0 份</b></div>
@@ -3073,6 +3079,33 @@
     }
     if(near){$("nearMissCard").style.display="block";$("nearMissText").innerHTML=near}
     else $("nearMissCard").style.display="none";
+
+    // 街坊今晚战绩（横向接近效应）：从已有 REGULARS + 当日确定性派生，纯展示、不写存档、无授权无分享奖励
+    // 三档对照确保总有"追得上"的目标：一个略高、一个接近、一个略低，差距温和（爆款：只显示够得着的名次）
+    (function(){
+      var board=$("neighborBoard"),rows=$("neighborRows"),tip=$("neighborTip");
+      if(!board||!rows||!tip)return;
+      var mine=Math.round(profit);
+      var seed=0,ds=today();for(var di=0;di<ds.length;di++)seed=(seed*31+ds.charCodeAt(di))%100000;
+      var pool=REGULARS.slice(0,3);
+      var offs=[0.12,-0.05,-0.18]; // 略高/接近/略低，围绕玩家净利，制造"再赚一点就反超"
+      var list=pool.map(function(r,i){
+        var jitter=((seed+(i+1)*37)%9)-4; // -4~4 的确定性微扰
+        var val=Math.round(mine*(1+offs[i])+jitter);
+        if(mine<0)val=Math.round(mine+offs[i]*20+jitter); // 亏损晚：街坊小幅波动，不渲染成大额对比
+        return {em:r.em,name:r.name,val:val};
+      });
+      list.push({em:"🧑‍🍳",name:"你",val:mine,me:true});
+      list.sort(function(a,b){return b.val-a.val});
+      var myRank=0;for(var k=0;k<list.length;k++){if(list[k].me){myRank=k+1;break}}
+      rows.innerHTML=list.map(function(x){
+        var c=x.me?"var(--green)":(x.val>=0?"var(--txt)":"var(--red)");
+        return "<div style='display:flex;justify-content:space-between;gap:8px'><span>"+(x.me?"⭐ ":"")+x.em+" "+x.name+"</span><b style='color:"+c+"'>"+(x.val>=0?"+":"")+x.val+" 元</b></div>";
+      }).join("");
+      var ahead=null;for(var m=0;m<list.length;m++){if(list[m].me&&m>0){ahead=list[m-1];break}}
+      tip.textContent=ahead?("📈 今晚排第 "+myRank+" 名 · 再多赚 "+(ahead.val-mine)+" 元就追上「"+ahead.name+"」"):("🏆 今晚你领跑城角，街坊都看在眼里");
+      board.style.display="block";
+    })();
     $("reviewText").textContent=reviewLine(G,false);
     $("tomorrowText").textContent=tomorrowLine(false);
     if(unlocked.length||newAchv.length){$("unlockCard").style.display="block";$("unlockText").innerHTML=
