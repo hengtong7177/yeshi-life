@@ -194,7 +194,8 @@
     background:rgba(255,214,120,.75);box-shadow:0 0 7px rgba(255,205,92,.5);border-radius:2px;
   }
   .ad-board{
-    position:absolute;top:9%;left:50%;transform:translateX(-50%);
+    /* 固定像素定位：避开顶部 HUD(0-60px) 与营业实时面板 cyLive(72-224px)；top:120px 会压在 cyLive 上，故下移到 230px */
+    position:absolute;top:230px;left:50%;transform:translateX(-50%);
     max-width:78%;padding:6px 12px;border-radius:8px;text-align:center;
     background:linear-gradient(90deg,#ffcf5c,#ff7a9c);color:#2a1630;font-weight:900;font-size:12px;
     box-shadow:0 4px 14px rgba(0,0,0,.45);white-space:nowrap;
@@ -4716,15 +4717,17 @@
         rb.onclick=restockHome?restockHome.onclick:function(){toast("库存告急时，先看一眼库存明细")};
         open.parentNode.insertBefore(rb,open.nextSibling);
       }
-      var quit=$("quitBtn");
-      if(quit&&!$("blastReviveBtn")){
-        var vb=document.createElement("button");vb.className="btn ghost sm";vb.id="blastReviveBtn";
-        vb.style.cssText="width:100%;margin-top:7px;font-size:12px";vb.textContent="⏱ 自愿看广告续摊30秒（演示）";
+      // 续摊按钮不占顶部 HUD：塞进紧凑顶栏会把「结束」挤成竖排、把自身文案截断。
+      // 改放到营业实时面板 cyLive 内（与自动经营同区），文案精简，完整说明走 adClaim/toast。
+      var autoBtn=$("cyAutoBtn");
+      if(autoBtn&&!$("blastReviveBtn")){
+        var vb=document.createElement("button");vb.className="cy-chip";vb.id="blastReviveBtn";
+        vb.style.cssText="margin-top:6px;width:100%";vb.textContent="⏱ 自愿续摊30秒（演示）";
         vb.onclick=function(){
           if(!$("play").classList.contains("on")){toast("开门后再续摊吧");return}
           adClaim("revive_extend","看一段激励视频，续摊30秒",function(){G.duration=(G.duration||60)+30;toast("⏱ 烟火未散，再卖 30 秒")});
         };
-        quit.parentNode.insertBefore(vb,quit.nextSibling);
+        autoBtn.parentNode.insertBefore(vb,autoBtn.nextSibling);
       }
       // 七日灯火：每天首次进入自动计入，第7天给限定装扮
       if(s.sign.last!==today()){
