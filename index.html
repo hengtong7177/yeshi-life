@@ -2996,7 +2996,13 @@
     $("resProfit").style.color=profit>=0?"var(--green)":"var(--red)";
     $("resStars").textContent=stars(S.rep)+"  "+S.rep.toFixed(1);
     var goal=60+Math.max(0,(PLAT.scenes.yeshi.day||1)-1)*15;
-    var nearText=profit<goal?("差一点：只差 "+(goal-profit)+" 元就够今晚目标 "+goal+" · 老巷三扇门正等你推开，门后有永久客流"):("🔥 连续盈利 "+(S.runStreak||0)+"/3 · 再赚 "+(3-(S.runStreak||0))+" 晚解锁永久客流 +2");
+    // 阶梯式连盈里程碑：达标后不再显示"再赚 -N 晚"，改为已到账反馈 + 下一阶目标（爆款阶梯成就设计）
+    var rs=S.runStreak||0,streakText;
+    if(rs>=15)streakText="🏆 连续盈利 "+rs+" 晚 · 传奇摊主里程碑已达成";
+    else if(rs>=7)streakText="🔥 连续盈利 "+rs+"/15 晚 · 冲击传奇摊主还差 "+(15-rs)+" 晚";
+    else if(rs>=3)streakText="✅ 连续盈利 "+rs+" 晚 · 永久客流+2 已到账，冲击 7 晚新里程碑";
+    else streakText="🔥 连续盈利 "+rs+"/3 · 再赚 "+(3-rs)+" 晚解锁永久客流 +2";
+    var nearText=profit<goal?("差一点：只差 "+(goal-profit)+" 元就够今晚目标 "+goal+" · 老巷三扇门正等你推开，门后有永久客流"):streakText;
     // 自我竞速钩子：与"上一次的自己"比，破纪录给成就、未破给"就差一点"，不依赖好友/不强制分享
     if(prevBest>0){
       nearText+=(profit>=prevBest)?(" · 🏆 刷新了自己的最好一晚（原 "+prevBest+" 元）"):(" · 距自己最好一晚还差 "+(prevBest-profit)+" 元，明晚再战");
