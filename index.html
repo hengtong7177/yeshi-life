@@ -1232,6 +1232,22 @@
   })();
   $("soundBtn").onclick=function(){SFX.toggle()};
 
+  // 叫卖字幕：与 market/cityAmb 音效同步，在街况横幅短暂显示随食物变化的吆喝，营造真实人社景象。
+  // 复用现有横幅元素、零新增 DOM、2 秒自动恢复原街况、不写存档、不遮挡交互。
+  function hawkingBanner(kind){
+    try{
+      var id=kind==='city'?'cityAd':'nightAd',el=$(id);if(!el)return;
+      var original=el.textContent;
+      var foodName=(typeof selFood!=='undefined'&&FOODS[selFood])?FOODS[selFood].name:'小吃';
+      var lines=kind==='city'
+        ?["📣 新鲜出炉的"+foodName+"嘞——尝一口再走！","📣 走过路过别错过，"+foodName+"刚做好！"]
+        :["🏮 热乎的"+foodName+"嘞——来一碗暖暖身子！","🏮 城角夜市，"+foodName+"现做现卖，香着呢！"];
+      var said=lines[Math.floor(Math.random()*lines.length)];
+      el.textContent=said;
+      setTimeout(function(){if(el&&el.textContent===said)el.textContent=original},2200);
+    }catch(e){}
+  }
+
   /* ---------- 钩子系统：常客羁绊 / 章节 / 稀有客人 ---------- */
   var REGULARS=[
     {id:"laozhang",em:"👴",name:"巷尾张伯",lines:["还是老样子，来份家常的。","我孙女说你这儿的最好吃。","今天多给你带了个自己种的瓜。"],reward:"巷尾张伯成了你的忠实顾客，每晚必来，客流+1",style:{skin:"#e6b98c",hair:"#d8d2c8",hairStyle:"short",shirt:"#4a7a6a",pants:"#3a3a3a",acc:""}},
@@ -2065,8 +2081,10 @@
 
   /* ---------- UI 工具 ---------- */
   function show(id){var prev=document.querySelector(".screen.on");var ss=document.querySelectorAll(".screen");for(var i=0;i<ss.length;i++)ss[i].classList.remove("on");$(id).classList.add("on");if(prev!==$(id)){try{window.scrollTo(0,0)}catch(e){}}
-    // 场景氛围声（异步、可失败、不阻塞：进入营业场景播一次当地环境音）
-    try{if(id==="play")SFX.play('market');else if(id==="cityPlay")SFX.play('cityamb');else if(id==="result"||id==="cityResult")SFX.play('closeamb')}catch(e){}
+    // 场景氛围声（异步、可失败、不阻塞：进入营业场景播一次当地环境音 + 叫卖字幕）
+    try{if(id==="play"){SFX.play('market');setTimeout(function(){hawkingBanner('night')},80)}
+      else if(id==="cityPlay"){SFX.play('cityamb');setTimeout(function(){hawkingBanner('city')},80)}
+      else if(id==="result"||id==="cityResult")SFX.play('closeamb')}catch(e){}
   }
   function toast(msg){var t=$("toast");t.textContent=msg;t.classList.add("on");clearTimeout(t._t);t._t=setTimeout(function(){t.classList.remove("on")},1800)}
   function modal(em,title,text,note){$("modalEm").textContent=em;$("modalTitle").textContent=title;$("modalText").innerHTML=text;
@@ -3133,7 +3151,9 @@
         return "<div style='display:flex;justify-content:space-between;gap:8px'><span>"+(x.me?"⭐ ":"")+x.em+" "+x.name+"</span><b style='color:"+c+"'>"+(x.val>=0?"+":"")+x.val+" 元</b></div>";
       }).join("");
       var ahead=null;for(var m=0;m<list.length;m++){if(list[m].me&&m>0){ahead=list[m-1];break}}
-      if(ahead)tip.textContent="📈 今晚排第 "+myRank+" 名 · 再多赚 "+(ahead.val-mine)+" 元就追上「"+ahead.name+"」";
+      // 亏损晚情绪保护：不给"再多赚N元"的二次打击（爆款接近效应须"够得着"），改街坊温暖鼓励，保留社交存在感
+      if(mine<0)tip.textContent="🌙 今晚没赚回来，街坊照常摆摊等你——明晚再来，城角记得你";
+      else if(ahead)tip.textContent="📈 今晚排第 "+myRank+" 名 · 再多赚 "+(ahead.val-mine)+" 元就追上「"+ahead.name+"」";
       else tip.textContent="🏆 今晚你领跑城角，街坊都看在眼里";
       board.style.display="block";
     })();
