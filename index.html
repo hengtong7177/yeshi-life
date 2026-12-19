@@ -1193,6 +1193,23 @@
       g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
       o.connect(g);g.connect(c.destination);o.start(t);o.stop(t+dur+0.02);
     }
+    // 氛围声（程序化合成、零外部资源）：滑音模拟吆喝上扬调，和弦节奏模拟人群欢呼。
+    // 音量低于反馈音、只在开摊/高光/场景切换触发、不做循环，受 soundBtn 统一开关控制。
+    function slide(f1,f2,dur,type,vol,delay){
+      if(!on)return;var c=ac();if(!c)return;
+      var t=c.currentTime+(delay||0),o=c.createOscillator(),g=c.createGain();
+      o.type=type||'sine';o.frequency.setValueAtTime(f1,t);o.frequency.exponentialRampToValueAtTime(f2,t+dur);
+      g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(vol||0.03,t+0.03);
+      g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+      o.connect(g);g.connect(c.destination);o.start(t);o.stop(t+dur+0.02);
+    }
+    function hawk(){slide(392,660,.26,'sine',.032);slide(523,720,.2,'triangle',.018,.14)} // 夜市叫卖"来—咯—"
+    function crowd(){if(!on)return;tone(110,.7,'sawtooth',.012);tone(147,.65,'sine',.01,.05);tone(98,.8,'triangle',.012,.1)} // 人群嗡鸣底噪
+    function market(){crowd();hawk();setTimeout(function(){hawk()},1100)} // 夜市开摊：底噪+两声错落叫卖（一次）
+    function cityAmb(){[659,784,988].forEach(function(f,i){tone(f,.16,'sine',.022,i*.11)})} // 城市商业街：清脆明亮，区别夜市
+    function cheer(){[392,523,659].forEach(function(f,i){slide(f,f*1.18,.18,'triangle',.03,i*.09)});tone(880,.24,'sine',.022,.3)} // 拉拉队/欢呼呐喊
+    function probeAmb(){slide(240,150,.5,'sine',.03);tone(330,.4,'triangle',.018,.12)} // 探秘：低沉神秘
+    function closeAmb(){[523,392,330].forEach(function(f,i){tone(f,.2,'sine',.028,i*.12)})} // 收摊：下行圆满收尾
     return {
       toggle:function(){on=!on;$("soundBtn").textContent=on?"🔊":"🔇";if(on)tone(660,.1,'sine',.06);return on},
       play:function(k){
@@ -1204,6 +1221,12 @@
         else if(k==='customer'){tone(1047,.08,'sine',.045);tone(1319,.1,'sine',.04,.08)}
         else if(k==='levelup'){[523,659,784,1047,1319].forEach(function(f,i){tone(f,.16,'triangle',.06,i*.08)})}
         else if(k==='vip'){[659,784,988,1319,1568].forEach(function(f,i){tone(f,.28,'sine',.05,i*.1)})}
+        else if(k==='hawk')hawk();
+        else if(k==='market')market();
+        else if(k==='cityamb')cityAmb();
+        else if(k==='cheer')cheer();
+        else if(k==='probeamb')probeAmb();
+        else if(k==='closeamb')closeAmb();
       }
     };
   })();
@@ -2041,7 +2064,10 @@
   function hPlayUrl(){try{return location.origin+location.pathname+'?ch='+encodeURIComponent(H_CH||'friend')+(H_INV?('&inviter='+encodeURIComponent(H_INV)):'')}catch(e){return 'https://hengtong7177.github.io/yeshi-life/index.html?ch=friend'}}
 
   /* ---------- UI 工具 ---------- */
-  function show(id){var prev=document.querySelector(".screen.on");var ss=document.querySelectorAll(".screen");for(var i=0;i<ss.length;i++)ss[i].classList.remove("on");$(id).classList.add("on");if(prev!==$(id)){try{window.scrollTo(0,0)}catch(e){}}}
+  function show(id){var prev=document.querySelector(".screen.on");var ss=document.querySelectorAll(".screen");for(var i=0;i<ss.length;i++)ss[i].classList.remove("on");$(id).classList.add("on");if(prev!==$(id)){try{window.scrollTo(0,0)}catch(e){}}
+    // 场景氛围声（异步、可失败、不阻塞：进入营业场景播一次当地环境音）
+    try{if(id==="play")SFX.play('market');else if(id==="cityPlay")SFX.play('cityamb');else if(id==="result"||id==="cityResult")SFX.play('closeamb')}catch(e){}
+  }
   function toast(msg){var t=$("toast");t.textContent=msg;t.classList.add("on");clearTimeout(t._t);t._t=setTimeout(function(){t.classList.remove("on")},1800)}
   function modal(em,title,text,note){$("modalEm").textContent=em;$("modalTitle").textContent=title;$("modalText").innerHTML=text;
     if(note){$("modalNote").style.display="block";$("modalNote").innerHTML=note}else{$("modalNote").style.display="none"}
@@ -2101,6 +2127,7 @@
   });
   if($("resProbeBtn"))$("resProbeBtn").onclick=function(){SFX.play("click");openProbe()};
   function openProbe(){
+    try{SFX.play('probeamb')}catch(e){} // 探秘：低沉神秘氛围
     var done=probeDone();
     var choices=PROBE_DOORS.map(function(d){
       var opened=done.indexOf(d.id)>=0;
@@ -2732,11 +2759,11 @@
     else{G.combo=0}
     var comboBonus=G.combo>=2?Math.min(0.5,(G.combo-1)*0.1):0;
     var feverNow=Date.now()<(G.feverUntil||0);
-    if(perfectHit&&G.combo>=3&&!feverNow){G.feverUntil=Date.now()+8000;feverNow=true;SFX.play('vip');toast("🔥 烟火时刻！接下来 8 秒收入 ×2")}
+    if(perfectHit&&G.combo>=3&&!feverNow){G.feverUntil=Date.now()+8000;feverNow=true;SFX.play('vip');try{SFX.play('cheer')}catch(e){}toast("🔥 烟火时刻！接下来 8 秒收入 ×2")}
     var firstBite=!PLAT.scenes.yeshi.firstBiteDone;
     var priceMul=G.priceMul||1;
     var income=Math.round(G.food.price*(mult+comboBonus)*(firstBite?2:1)*priceMul*(feverNow?2:1));
-    if(firstBite){PLAT.scenes.yeshi.firstBiteDone=true;SFX.play('levelup');toast("🎊 开门大吉！第一单双倍收入")}
+    if(firstBite){PLAT.scenes.yeshi.firstBiteDone=true;SFX.play('levelup');try{SFX.play('cheer')}catch(e){}toast("🎊 开门大吉！第一单双倍收入")}
     G.revenue+=income;G.sold++;G.served++;
     // 流水透明：本单 = 售价收入 - 从库存 FIFO 核销的食材成本（接待策略可加成本）
     var used=consumeYStock(G.foodKey,1);
