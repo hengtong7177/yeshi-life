@@ -647,6 +647,7 @@
       <div class="card" style="background:linear-gradient(135deg,#2b325a,#3a2b5a)">
         <h2 id="greet">今晚，去哪儿摆？</h2>
         <div class="sub"> Weather：<span id="weather">☀️ 晴</span> · 人流预测：<span id="crowd">正常</span></div>
+        <div id="homeNeighborGoal" class="sub" style="margin-top:7px;font-size:11px;color:var(--gold);display:none"></div>
       </div>
 
       <div class="card">
@@ -2022,6 +2023,16 @@
   function switchScene(name){if(!PLAT.scenes[name])return;PLAT.current=name;save()}
   function levelOf(){return Math.floor((PLAT.shared.totalRevenue||0)/300)+1}
   function today(){var d=new Date();return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate()}
+  // 街坊横向对照（2026爆款"接近效应"）：对手成绩基于玩家【历史日均净利】稳定基线派生，全天固定、不随单晚盈亏浮动。
+  // 玩家真实超越就是真超越（非虚假"永远差一点"）；只读既有 totalRevenue/day，零新增存档字段、不写盘、无授权无分享奖励。
+  function neighborTargets(){
+    var tr=Math.max(0,Number((PLAT.shared&&PLAT.shared.totalRevenue)||0))||0;
+    var day=Math.max(1,Number((PLAT.scenes&&PLAT.scenes.yeshi&&PLAT.scenes.yeshi.day)||1));
+    var base=Math.max(60,Math.round(tr/Math.max(1,day-1))); // 历史日均净利，至少60元保证目标够得着
+    var seed=0,ds=today();for(var i=0;i<ds.length;i++)seed=(seed*31+ds.charCodeAt(i))%100000;
+    var defs=[{em:"👴",name:"巷尾张伯",f:1.12},{em:"👩‍🎓",name:"灯下阿楣",f:0.96},{em:"🧑‍🏫",name:"砚生明哥",f:0.82}];
+    return defs.map(function(d,i){var jitter=((seed+(i+1)*37)%17)-8;return {em:d.em,name:d.name,val:Math.max(30,Math.round(base*d.f)+jitter)}});
+  }
   // CY3：统一渠道/推荐码读取与透传，打通主游戏→衍生游戏的裂变链
   function hParam(n){try{var s=(location.search||'').replace(/^\?/,'').split('&');for(var i=0;i<s.length;i++){var p=s[i].split('=');if(decodeURIComponent(p[0])===n)return decodeURIComponent(p[1]||'')}}catch(e){}return ''}
   var H_CH=hParam('ch')||'direct', H_INV=hParam('inviter')||hParam('ref')||'';
@@ -3080,21 +3091,13 @@
     if(near){$("nearMissCard").style.display="block";$("nearMissText").innerHTML=near}
     else $("nearMissCard").style.display="none";
 
-    // 街坊今晚战绩（横向接近效应）：从已有 REGULARS + 当日确定性派生，纯展示、不写存档、无授权无分享奖励
-    // 三档对照确保总有"追得上"的目标：一个略高、一个接近、一个略低，差距温和（爆款：只显示够得着的名次）
+    // 街坊今晚战绩（横向接近效应）：对手成绩来自 neighborTargets() 稳定基线（历史日均净利），全天固定、可真实超越
+    // 纯展示、不写存档、无授权无分享奖励；玩家赚得多就真反超，重建"够得着且真实"的爆款对照
     (function(){
       var board=$("neighborBoard"),rows=$("neighborRows"),tip=$("neighborTip");
       if(!board||!rows||!tip)return;
       var mine=Math.round(profit);
-      var seed=0,ds=today();for(var di=0;di<ds.length;di++)seed=(seed*31+ds.charCodeAt(di))%100000;
-      var pool=REGULARS.slice(0,3);
-      var offs=[0.12,-0.05,-0.18]; // 略高/接近/略低，围绕玩家净利，制造"再赚一点就反超"
-      var list=pool.map(function(r,i){
-        var jitter=((seed+(i+1)*37)%9)-4; // -4~4 的确定性微扰
-        var val=Math.round(mine*(1+offs[i])+jitter);
-        if(mine<0)val=Math.round(mine+offs[i]*20+jitter); // 亏损晚：街坊小幅波动，不渲染成大额对比
-        return {em:r.em,name:r.name,val:val};
-      });
+      var list=neighborTargets();
       list.push({em:"🧑‍🍳",name:"你",val:mine,me:true});
       list.sort(function(a,b){return b.val-a.val});
       var myRank=0;for(var k=0;k<list.length;k++){if(list[k].me){myRank=k+1;break}}
@@ -3103,7 +3106,8 @@
         return "<div style='display:flex;justify-content:space-between;gap:8px'><span>"+(x.me?"⭐ ":"")+x.em+" "+x.name+"</span><b style='color:"+c+"'>"+(x.val>=0?"+":"")+x.val+" 元</b></div>";
       }).join("");
       var ahead=null;for(var m=0;m<list.length;m++){if(list[m].me&&m>0){ahead=list[m-1];break}}
-      tip.textContent=ahead?("📈 今晚排第 "+myRank+" 名 · 再多赚 "+(ahead.val-mine)+" 元就追上「"+ahead.name+"」"):("🏆 今晚你领跑城角，街坊都看在眼里");
+      if(ahead)tip.textContent="📈 今晚排第 "+myRank+" 名 · 再多赚 "+(ahead.val-mine)+" 元就追上「"+ahead.name+"」";
+      else tip.textContent="🏆 今晚你领跑城角，街坊都看在眼里";
       board.style.display="block";
     })();
     $("reviewText").textContent=reviewLine(G,false);
@@ -4718,6 +4722,15 @@
         var tag=$("blastTicketTag");
         if(!tag){tag=document.createElement("div");tag.id="blastTicketTag";tag.className="day-tag";top.appendChild(tag)}
         tag.textContent="🎟️ 出摊券 "+s.tickets+" · 明早恢复";
+      }
+      // 今晚追赶目标（横向接近效应前置）：与结算页共用 neighborTargets() 稳定基线，开局即可见"够得着"的对手
+      var goal=$("homeNeighborGoal");
+      if(goal){
+        try{
+          var tg=neighborTargets().slice().sort(function(a,b){return b.val-a.val})[0];
+          goal.textContent="🏮 今晚目标：追上「"+tg.name+"」的 "+tg.val+" 元 · 超过他你就领跑城角";
+          goal.style.display="block";
+        }catch(e){goal.style.display="none"}
       }
       var homeScroll=document.querySelector("#home .scroll");
       if(homeScroll){
