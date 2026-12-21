@@ -3855,9 +3855,12 @@
       "<button class='cy-chip' id='cyShareBtn'>📤 成绩单</button>"+
       "<button class='cy-chip' id='cyAdBtn'>🎬 广告位</button>"+
       "<button class='cy-chip' id='cyChallengeBtn'>⚡ 挑战</button>"+
+      "<button class='cy-chip' id='cySceneBtn'>🌆 场景</button>"+
       "<button class='cy-chip' id='cyAutoHome'>🤖 自动：关</button>");
     // v10.3：点「⚙️ 工具」真实按钮切换展开，点其它功能按钮不拦截
     $("cyQuickToggle").onclick=function(e){e.stopPropagation();cyQuick.classList.toggle('open');SFX.play('click')};
+    // v10.9：场景入口——老玩家（已完成开场）也能回到 hub 选小城创业记等平行玩法，修复极速开局后城市线不可达
+    $("cySceneBtn").onclick=function(){SFX.play('click');goHub();toast("🌆 已回到场景选择，去小城创业记看看")};
     var cyOverlay=cyEl("div","cyOverlay","cy-overlay","<div class='cy-sheet'><div class='cy-head'><span class='em' id='cyOvEm'>🌃</span><h3 id='cyOvTitle'>提示</h3><button class='cy-close' id='cyOvClose'>×</button></div><div id='cyOvBody'></div></div>");
     function cyOpenOverlay(em,title,html){$("cyOvEm").textContent=em;$("cyOvTitle").textContent=title;$("cyOvBody").innerHTML=html;cyOverlay.classList.add("on")}
     $("cyOvClose").onclick=function(){cyOverlay.classList.remove("on")};
@@ -4851,7 +4854,7 @@
       if(s.offlinePending>0&&s.offlineShownDay!==today()){
         s.offlineShownDay=today();save();
         var pending=s.offlinePending;
-        setTimeout(function(){choiceModal("🌙","余温收益到账","你不在的时候，摊子余温还在：攒下 <b>"+pending+" 元</b>，最多囤 8 小时。",[
+        setTimeout(function(){choiceModal("🌙","余温收益到账","你不在的时候，摊子余温还在：攒下 <b>"+pending+" 元</b>，最多囤 8 小时；隔一阵回来余温还会再攒起来，明天有惊喜。",[
           {label:"直接收下",sub:"不打扰，继续玩",run:function(){toast("🌙 "+pending+" 元已到账")}},
           {label:"看广告翻倍（自愿）",sub:"演示版直接发放，不解锁任何内容",run:function(){adClaim("offline_double","离线余温翻倍",function(){S.coins+=pending;toast("🔥 余温翻倍 +"+pending+" 元")})}}
         ],"没有倒计时，慢慢来就好")},420);
