@@ -51,6 +51,14 @@
   .qr img{width:132px;height:132px;border-radius:10px;background:#fff;padding:6px;display:block;margin:0 auto 10px}
   .qr .t{font-size:14px;font-weight:800;margin-bottom:4px}
   .qr .d{font-size:11px;color:#aab2dc;line-height:1.6}
+  .mini-bar{display:block;margin-top:10px;min-height:40px;line-height:40px;text-align:center;border-radius:12px;border:1px solid #8a6a2a;background:rgba(255,207,92,.10);color:#ffcf5c;font-size:13px;font-weight:800;text-decoration:none;touch-action:manipulation}
+  .mini-game{margin-top:16px;background:linear-gradient(160deg,#2a2340,#151a34);border:1px solid #8a6a2a;border-radius:16px;padding:16px;text-align:center}
+  .mini-game .badge{margin-bottom:8px}
+  .mini-game img{width:min(220px,72vw);height:auto;max-height:260px;object-fit:contain;border-radius:12px;background:#fff;padding:6px;display:block;margin:0 auto 10px;-webkit-touch-callout:default;user-select:none}
+  .mini-game .t{font-size:15px;font-weight:800;margin-bottom:6px}
+  .mini-game .d{font-size:11px;color:#aab2dc;line-height:1.7}
+  .mini-game .d b{color:#ffcf5c}
+  .mini-steps{font-size:10px;color:#c9cff2;line-height:1.7;margin-top:10px;padding:8px 10px;background:rgba(255,207,92,.08);border-radius:8px;text-align:left}
   .note{font-size:10px;color:#7f88b5;line-height:1.7;margin-top:16px;text-align:center}
   .social.three button{font-size:12px}
   .poster-mask{position:fixed;inset:0;background:#000c;z-index:20;display:none;align-items:center;justify-content:center;padding:16px;overflow:auto}
@@ -74,11 +82,20 @@
       <p class="hook">盈亏是生活，冷暖是人间，坚持是信仰。<b>七分真实生活、两分人间温暖、一分自我革新。</b></p>
       <div class="slogan">10 个真实案例会发生：无端挑剔、同行压价、突发风雨、试吃不买，也会有顾客多给钱、熟客解围、路人鼓励、同行互助与学生包容。</div>
       <a class="cta" id="mainCta" href="index.html?ch=entry">⚡ 直接开摊，10秒上手<small>无需登录 · 不授权 · 免费试玩</small></a>
+      <a class="mini-bar" href="#miniGameBox">🟢 微信小游戏正式版：长按小程序码直接开玩 →</a>
       <div class="social three">
         <button id="makePoster" class="gold">🖼️ 生成游戏卡</button>
         <button id="copyCard">📋 复制战绩文案</button>
         <button id="followBtn">🌆 游戏总入口</button>
       </div>
+    </section>
+
+    <section class="mini-game" id="miniGameBox">
+      <span class="badge">🟢 微信小游戏正式版 · 已上线</span>
+      <div class="t">《城角夜市苑》微信小游戏</div>
+      <img src="chengjiao_minigame_code.png" alt="城角夜市苑微信小游戏小程序码" onerror="this.alt='小程序码加载失败，请微信搜一搜 城角夜市苑'">
+      <div class="d"><b>长按上方小程序码 → 识别图中二维码 → 直接进游戏开摊</b><br>也可保存图片后，微信「扫一扫 → 相册」选此图识别；或微信搜一搜「城角夜市苑」。</div>
+      <div class="mini-steps">① 长按小程序码保存到相册<br>② 微信内长按识别 / 扫一扫 → 相册<br>③ 进入即为线上正式版，首页「🤝 好友互动 · PK/互赠」可直接与好友比拼、互赠、协作经营</div>
     </section>
 
     <div class="section-t">🎲 还有其他 3 种人生</div>
